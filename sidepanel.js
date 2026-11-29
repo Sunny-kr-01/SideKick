@@ -1,21 +1,125 @@
 let activeTab;
+let activeWindowId;
+let activePageUrl;
 let pageContext;
+let conversationContextKey;
+let pageContextVersion = 0;
+let activeRequestController;
 const askConversation = [];
 const globalStatus = document.getElementById('globalStatus');
+const currentPageLabel = document.getElementById('currentPageLabel');
 
 function showStatus(message, isError = false, target = globalStatus) {
     target.textContent = message;
     target.classList.toggle('error', isError);
 }
 
-function sendTabMessage(message) {
+function clearConversation() {
+    pageContext = null;
+    conversationContextKey = '';
+    askConversation.length = 0;
+    document.getElementById('askResult').replaceChildren();
+}
+
+function updateCurrentPageLabel(tab, pageUrl = tab?.url) {
+    const pageName = tab?.title?.trim() || pageUrl || 'Current page unavailable';
+    currentPageLabel.textContent = `Current page: ${pageName}`;
+    currentPageLabel.title = pageUrl || 'Current browser tab';
+}
+
+function setActiveTab(tab, forceReset = false) {
+    if (!tab?.id) {
+        if (activeTab) {
+            pageContextVersion += 1;
+            activeRequestController?.abort();
+            activeRequestController = null;
+            clearConversation();
+        }
+        activeTab = undefined;
+        activePageUrl = undefined;
+        updateCurrentPageLabel(null);
+        return;
+    }
+
+    const pageUrl = tab.url || '';
+    const changed = forceReset ||
+        activeTab?.id !== tab.id ||
+        Boolean(activePageUrl && pageUrl && activePageUrl !== pageUrl);
+
+    activeTab = tab;
+    activeWindowId = tab.windowId ?? activeWindowId;
+    activePageUrl = pageUrl;
+
+    if (changed) {
+        pageContextVersion += 1;
+        activeRequestController?.abort();
+        activeRequestController = null;
+        clearConversation();
+        showStatus('');
+    }
+
+    updateCurrentPageLabel(tab);
+}
+
+function queryActiveTab() {
     return new Promise((resolve, reject) => {
-        if (!activeTab?.id) {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message));
+                return;
+            }
+
+            if (!tabs[0]?.id) {
+                reject(new Error('No active browser tab is available.'));
+                return;
+            }
+
+            resolve(tabs[0]);
+        });
+    });
+}
+
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+    if (activeWindowId !== undefined && windowId !== activeWindowId) return;
+
+    setActiveTab({
+        id: tabId,
+        windowId,
+        title: 'Loading current tab...',
+        url: ''
+    }, true);
+
+    chrome.tabs.get(tabId, (tab) => {
+        if (activeTab?.id !== tabId) return;
+        if (chrome.runtime.lastError) {
+            setActiveTab({ id: tabId, windowId, title: '', url: '' }, true);
+            return;
+        }
+
+        setActiveTab(tab);
+    });
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (tabId !== activeTab?.id) return;
+
+    const updatedTab = {
+        ...activeTab,
+        ...tab,
+        url: changeInfo.url || tab.url || activePageUrl
+    };
+    const navigationStarted = changeInfo.status === 'loading';
+    setActiveTab(updatedTab, navigationStarted);
+});
+
+function sendTabMessage(message, tabId = activeTab?.id) {
+    return new Promise((resolve, reject) => {
+        if (!tabId) {
             reject(new Error('No active browser tab is available.'));
             return;
         }
 
-        chrome.tabs.sendMessage(activeTab.id, message, (response) => {
+        chrome.tabs.sendMessage(tabId, message, (response) => {
             if (chrome.runtime.lastError) {
                 reject(new Error(
                     'Sidekick cannot read this page. Try a regular webpage and refresh it.'
@@ -110,15 +214,16 @@ Instructions:
 - For general questions, answer normally using your knowledge; use the page only when it adds relevant context and distinguish page facts from general knowledge.
 - Maintain context for follow-up questions.
 - When a specific page section is useful to visit, output a separate line in exactly this format: SECTION: <exact heading>. Do not add punctuation after the heading or put markers inside code blocks. Use only a heading supplied above, and output no more than 3 markers.
+- Do not use inline "SEE:" or "See heading:" references; use only the SECTION format above for navigation.
 - Do not output SECTION markers for general answers or headings that were not supplied.
 - Start with a useful answer, not a greeting or self-introduction.
 - Use concise, readable Markdown.`;
 }
 
-function askGemini(prompt) {
+function askAIOnce(prompt) {
     return new Promise((resolve, reject) => {
         chrome.runtime.sendMessage(
-            { type: 'ASK_GEMINI', prompt },
+            { type: 'ASK_AI', prompt },
             (response) => {
                 if (chrome.runtime.lastError) {
                     reject(new Error(chrome.runtime.lastError.message));
@@ -126,84 +231,410 @@ function askGemini(prompt) {
                 }
 
                 if (response?.error) {
-                    reject(new Error(response.error.message || 'Gemini request failed.'));
+                    reject(new Error(response.error.message || 'AI request failed.'));
                     return;
                 }
 
-                const text = response?.candidates?.[0]?.content?.parts
-                    ?.map((part) => part.text || '')
-                    .join('\n')
-                    .trim();
-
-                if (!text) {
-                    reject(new Error('Gemini returned an empty response.'));
+                const answer = response?.text?.trim();
+                if (!answer) {
+                    reject(new Error('The selected AI returned an empty response.'));
                     return;
                 }
 
-                resolve(text);
+                resolve(answer);
             }
         );
     });
 }
 
-function renderAssistantResponse(answer) {
+function askAI(prompt, onChunk, signal) {
+    return new Promise((resolve, reject) => {
+        let streamPort;
+        let streamedText = '';
+        let settled = false;
+        const removeAbortListener = () => {
+            signal?.removeEventListener('abort', handleAbort);
+        };
+        const handleAbort = () => {
+            if (settled) return;
+            settled = true;
+            removeAbortListener();
+            streamPort?.disconnect();
+            reject(new Error('The active page changed before the response completed.'));
+        };
+        const fallbackToMessage = () => {
+            if (settled) return;
+            settled = true;
+            removeAbortListener();
+            askAIOnce(prompt).then(resolve, reject);
+        };
+
+        const finish = (callback, value) => {
+            if (settled) return;
+            settled = true;
+            removeAbortListener();
+            callback(value);
+            streamPort.disconnect();
+        };
+
+        if (signal?.aborted) {
+            reject(new Error('The active page changed before the response started.'));
+            return;
+        }
+        signal?.addEventListener('abort', handleAbort, { once: true });
+
+        try {
+            streamPort = chrome.runtime.connect({ name: 'ASK_AI_STREAM' });
+            streamPort.onMessage.addListener((message) => {
+                if (settled) return;
+
+                if (message.type === 'chunk') {
+                    streamedText += message.text;
+                    if (typeof onChunk === 'function') {
+                        onChunk(streamedText);
+                    }
+                    return;
+                }
+
+                if (message.type === 'error') {
+                    finish(
+                        reject,
+                        new Error(message.error?.message || 'AI request failed.')
+                    );
+                    return;
+                }
+
+                if (message.type === 'complete') {
+                    const answer = streamedText.trim();
+                    finish(
+                        answer ? resolve : reject,
+                        answer || new Error('The selected AI returned an empty response.')
+                    );
+                    return;
+                }
+
+                finish(reject, new Error('AI response stream ended unexpectedly.'));
+            });
+
+            streamPort.onDisconnect.addListener(() => {
+                if (settled) return;
+                const runtimeError = chrome.runtime.lastError;
+                if (
+                    !streamedText &&
+                    runtimeError?.message
+                        ?.toLowerCase()
+                        .includes('receiving end does not exist')
+                ) {
+                    fallbackToMessage();
+                    return;
+                }
+
+                settled = true;
+                removeAbortListener();
+                reject(new Error(
+                    runtimeError?.message || 'AI response stream disconnected unexpectedly.'
+                ));
+            });
+
+            streamPort.postMessage({
+                type: 'ASK_AI_STREAM',
+                prompt
+            });
+        } catch (error) {
+            if (
+                !streamedText &&
+                error.message?.toLowerCase().includes('receiving end does not exist')
+            ) {
+                fallbackToMessage();
+                return;
+            }
+
+            console.error('Could not start AI response stream:', error);
+            removeAbortListener();
+            if (streamPort && !settled) {
+                settled = true;
+                streamPort.disconnect();
+            }
+            reject(new Error(error.message || 'Could not start AI response stream.'));
+        }
+    });
+}
+
+function renderSafeMarkdown(markdown) {
+    const parsedHtml = marked.parse(String(markdown ?? ''));
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(parsedHtml, 'text/html');
+    const allowedTags = new Set([
+        'P', 'BR', 'HR',
+        'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+        'STRONG', 'B', 'EM', 'I', 'DEL',
+        'UL', 'OL', 'LI',
+        'BLOCKQUOTE', 'PRE', 'CODE',
+        'A', 'TABLE', 'THEAD', 'TBODY',
+        'TR', 'TH', 'TD',
+        'DIV', 'SPAN'
+    ]);
+    const allowedAttributes = new Set(['href', 'title', 'class']);
+
+    function cleanNode(node) {
+        for (const child of [...node.childNodes]) {
+            if (child.nodeType === Node.COMMENT_NODE) {
+                child.remove();
+                continue;
+            }
+
+            if (child.nodeType !== Node.ELEMENT_NODE) continue;
+
+            if (!allowedTags.has(child.tagName)) {
+                if ([
+                    'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT',
+                    'EMBED', 'FORM', 'SVG', 'VIDEO', 'AUDIO'
+                ].includes(child.tagName)) {
+                    child.remove();
+                } else {
+                    cleanNode(child);
+                    child.replaceWith(...child.childNodes);
+                }
+                continue;
+            }
+
+            for (const attribute of [...child.attributes]) {
+                const name = attribute.name.toLowerCase();
+                if (!allowedAttributes.has(name)) {
+                    child.removeAttribute(attribute.name);
+                    continue;
+                }
+
+                if (name === 'href') {
+                    try {
+                        const url = new URL(attribute.value, window.location.href);
+                        if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) {
+                            child.removeAttribute(attribute.name);
+                        }
+                    } catch {
+                        child.removeAttribute(attribute.name);
+                    }
+                }
+            }
+
+            cleanNode(child);
+        }
+    }
+
+    cleanNode(doc.body);
+    return doc.body.innerHTML;
+}
+
+const assistantRenderStates = new WeakMap();
+
+function normalizeSectionHeading(value) {
+    return String(value ?? '')
+        .replace(/[`*~]/g, '')
+        .replace(/^_+|_+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+}
+
+function findPageSection(heading) {
+    const normalizedHeading = normalizeSectionHeading(heading);
+    return (pageContext?.sections || []).find(
+        (section) => normalizeSectionHeading(section.heading) === normalizedHeading
+    );
+}
+
+function findInlineSectionReference(line) {
+    const reference = /\bsee(?:\s+heading)?\s*:\s*/i.exec(line);
+    if (!reference) return null;
+
+    const beforeReference = line.slice(0, reference.index);
+    if ((beforeReference.match(/`/g) || []).length % 2 === 1) return null;
+
+    const afterReference = line.slice(reference.index + reference[0].length);
+    const leadingWhitespace = /^\s*/.exec(afterReference)[0].length;
+    const candidate = afterReference.slice(leadingWhitespace);
+    const tick = String.fromCharCode(96);
+    const sections = (pageContext?.sections || [])
+        .slice()
+        .sort((left, right) =>
+            normalizeSectionHeading(right.heading).length -
+            normalizeSectionHeading(left.heading).length
+        );
+
+    for (const section of sections) {
+        const heading = String(section.heading);
+        const variants = [
+            `**${heading}**`,
+            `*${heading}*`,
+            `_${heading}_`,
+            `${tick}${heading}${tick}`,
+            `[${heading}]`,
+            heading
+        ];
+        for (const variant of variants) {
+            if (candidate.slice(0, variant.length).toLowerCase() !== variant.toLowerCase()) {
+                continue;
+            }
+
+            const remainder = candidate.slice(variant.length);
+            const trailingText = remainder.trimStart();
+            if (!trailingText || /^[—–\-).,;:!?|]/.test(trailingText)) {
+                let start = reference.index;
+                let end = reference.index + reference[0].length +
+                    leadingWhitespace + variant.length;
+                const openingParenthesis = line.slice(0, start).match(/\(\s*$/);
+                const closingParenthesis = line.slice(end).match(/^\s*\)/);
+                if (openingParenthesis && closingParenthesis) {
+                    start -= openingParenthesis[0].length;
+                    end += closingParenthesis[0].length;
+                }
+
+                return {
+                    section,
+                    start,
+                    end
+                };
+            }
+        }
+    }
+
+    return null;
+}
+
+function createSectionJumpButton(section) {
+    const jumpButton = document.createElement('button');
+    jumpButton.type = 'button';
+    jumpButton.className = 'jump-button';
+    jumpButton.textContent = `Go to ${section.heading}`;
+    jumpButton.addEventListener('click', async () => {
+        jumpButton.disabled = true;
+        try {
+            await sendTabMessage({
+                type: 'NAVIGATE_TO_SECTION',
+                heading: section.heading
+            });
+        } catch (error) {
+            showStatus(error.message, true);
+        } finally {
+            jumpButton.disabled = false;
+        }
+    });
+    return jumpButton;
+}
+
+function replaceSectionReferencePlaceholders(container, references) {
+    for (const reference of references) {
+        const placeholder = container.querySelector(`span.${reference.markerClass}`);
+        if (!placeholder) {
+            console.error('Could not insert a section navigation button.');
+            continue;
+        }
+        placeholder.replaceWith(createSectionJumpButton(reference.section));
+    }
+}
+
+function renderAssistantResponse(answer, message = document.createElement('div')) {
     const result = document.getElementById('askResult');
-    const message = document.createElement('div');
+    const renderState = assistantRenderStates.get(message);
+    if (renderState) {
+        renderState.version += 1;
+        renderState.scheduled = false;
+    }
+
     message.className = 'chat-message assistant';
+    message.replaceChildren();
 
     let textLines = [];
+    let sectionReferences = [];
+    let sectionReferenceCounter = 0;
     const appendText = () => {
         if (!textLines.length) return;
         const text = document.createElement('div');
-        text.textContent = textLines.join('\n');
+        text.innerHTML = renderSafeMarkdown(textLines.join('\n'));
+        replaceSectionReferencePlaceholders(text, sectionReferences);
         message.appendChild(text);
         textLines = [];
+        sectionReferences = [];
     };
 
+    let activeFence;
     const lines = answer.split(/\r?\n/);
     for (const line of lines) {
+        const fence = line.match(/^\s*(`{3,}|~{3,})/);
+        if (fence) {
+            textLines.push(line);
+            if (!activeFence) {
+                activeFence = {
+                    character: fence[1][0],
+                    length: fence[1].length
+                };
+            } else if (
+                fence[1][0] === activeFence.character &&
+                fence[1].length >= activeFence.length
+            ) {
+                activeFence = undefined;
+            }
+            continue;
+        }
+
+        if (activeFence) {
+            textLines.push(line);
+            continue;
+        }
+
         const match = line.match(
             /^\s*(?:[-*]\s*)?(?:\*\*)?SECTION\s*:\s*(.+?)(?:\*\*)?\s*$/i
         );
-        if (!match) {
-            textLines.push(line);
-            continue;
-        }
-
-        const heading = match[1].replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-        const normalize = (value) => value.replace(/\s+/g, ' ').trim().toLowerCase();
-        const section = (pageContext.sections || []).find(
-            (item) => normalize(item.heading) === normalize(heading)
-        );
-        if (!section) {
-            textLines.push(line);
-            continue;
-        }
-
-        appendText();
-        const jumpButton = document.createElement('button');
-        jumpButton.type = 'button';
-        jumpButton.className = 'jump-button';
-        jumpButton.textContent = `Go to ${section.heading}`;
-        jumpButton.addEventListener('click', async () => {
-            jumpButton.disabled = true;
-            try {
-                await sendTabMessage({
-                    type: 'NAVIGATE_TO_SECTION',
-                    heading: section.heading
-                });
-            } catch (error) {
-                showStatus(error.message, true);
-            } finally {
-                jumpButton.disabled = false;
+        if (match) {
+            const section = findPageSection(match[1]);
+            if (section) {
+                appendText();
+                message.appendChild(createSectionJumpButton(section));
+                continue;
             }
-        });
-        message.appendChild(jumpButton);
+        }
+
+        const inlineReference = findInlineSectionReference(line);
+        if (!inlineReference) {
+            textLines.push(line);
+            continue;
+        }
+
+        const markerClass =
+            `sidekick-section-reference-${Date.now().toString(36)}-${sectionReferenceCounter++}`;
+        const placeholder = `<span class="${markerClass}"></span>`;
+        textLines.push(
+            `${line.slice(0, inlineReference.start)}${placeholder}${line.slice(inlineReference.end)}`
+        );
+        sectionReferences.push({ markerClass, section: inlineReference.section });
     }
 
     appendText();
     result.appendChild(message);
     result.scrollTop = result.scrollHeight;
+}
+
+function renderStreamingAssistantResponse(answer, message) {
+    if (!message.isConnected) return;
+
+    let renderState = assistantRenderStates.get(message);
+    if (!renderState) {
+        renderState = { version: 0, scheduled: false, markdown: '' };
+        assistantRenderStates.set(message, renderState);
+    }
+
+    renderState.markdown = answer;
+    if (renderState.scheduled) return;
+
+    renderState.scheduled = true;
+    const version = renderState.version;
+    requestAnimationFrame(() => {
+        if (renderState.version !== version) return;
+        renderState.scheduled = false;
+        if (message.isConnected) {
+            renderAssistantResponse(renderState.markdown, message);
+        }
+    });
 }
 
 document.getElementById('askForm').addEventListener('submit', (event) => {
@@ -223,22 +654,88 @@ async function submitChatQuestion() {
         return;
     }
 
-    const userMessage = document.createElement('div');
-    userMessage.className = 'chat-message user';
-    userMessage.textContent = question;
-    result.appendChild(userMessage);
-    input.value = '';
     button.disabled = true;
-    button.textContent = 'Thinking...';
+    button.textContent = 'Checking page...';
     showStatus('');
+    let requestVersion;
+    let requestTabId;
+    let assistantMessage;
+    let streamedAnswer = '';
+    let requestController;
 
     try {
-        pageContext = await sendTabMessage({ type: 'GET_PAGE_CONTEXT' });
+        const tab = await queryActiveTab();
+        setActiveTab(tab);
+        requestTabId = tab.id;
+        requestVersion = pageContextVersion;
+
+        pageContext = await sendTabMessage(
+            { type: 'GET_PAGE_CONTEXT' },
+            requestTabId
+        );
+        if (
+            requestVersion !== pageContextVersion ||
+            activeTab?.id !== requestTabId
+        ) {
+            return;
+        }
+
         if (!pageContext.text && !pageContext.selection?.text) {
             throw new Error('Page content is unavailable. Refresh the webpage and try again.');
         }
 
-        const answer = await askGemini(buildPagePrompt(question, askConversation));
+        const pageUrl = pageContext.url || tab.url || '';
+        const nextContextKey = `${requestTabId}\n${pageUrl}`;
+        if (
+            conversationContextKey &&
+            conversationContextKey !== nextContextKey
+        ) {
+            clearConversation();
+        }
+        conversationContextKey = nextContextKey;
+        activePageUrl = pageUrl;
+        activeTab = {
+            ...activeTab,
+            title: pageContext.title || tab.title,
+            url: pageUrl
+        };
+        updateCurrentPageLabel(activeTab, pageUrl);
+
+        const userMessage = document.createElement('div');
+        userMessage.className = 'chat-message user';
+        userMessage.textContent = question;
+        result.appendChild(userMessage);
+        assistantMessage = document.createElement('div');
+        assistantMessage.className = 'chat-message assistant';
+        assistantMessage.textContent = 'Thinking...';
+        result.appendChild(assistantMessage);
+        input.value = '';
+        button.textContent = 'Thinking...';
+
+        requestController = new AbortController();
+        activeRequestController = requestController;
+        const answer = await askAI(
+            buildPagePrompt(question, askConversation),
+            (partial) => {
+                if (
+                    requestVersion !== pageContextVersion ||
+                    !assistantMessage.isConnected
+                ) {
+                    return;
+                }
+                streamedAnswer = partial;
+                renderStreamingAssistantResponse(partial, assistantMessage);
+                result.scrollTop = result.scrollHeight;
+            },
+            requestController.signal
+        );
+        if (
+            requestVersion !== pageContextVersion ||
+            activeTab?.id !== requestTabId ||
+            !assistantMessage.isConnected
+        ) {
+            return;
+        }
 
         askConversation.push(
             { role: 'user', text: question },
@@ -248,14 +745,43 @@ async function submitChatQuestion() {
             askConversation.splice(0, askConversation.length - 10);
         }
 
-        renderAssistantResponse(answer);
+        renderAssistantResponse(answer, assistantMessage);
     } catch (error) {
-        const errorMessage = document.createElement('div');
-        errorMessage.className = 'chat-message assistant';
-        errorMessage.textContent = error.message;
-        result.appendChild(errorMessage);
+        if (
+            requestVersion !== undefined &&
+            (
+                requestVersion !== pageContextVersion ||
+                activeTab?.id !== requestTabId
+            )
+        ) {
+            return;
+        }
+
+        if (!assistantMessage) {
+            const userMessage = document.createElement('div');
+            userMessage.className = 'chat-message user';
+            userMessage.textContent = question;
+            result.appendChild(userMessage);
+            assistantMessage = document.createElement('div');
+            assistantMessage.className = 'chat-message assistant';
+            result.appendChild(assistantMessage);
+            input.value = '';
+        }
+
+        if (streamedAnswer && assistantMessage.isConnected) {
+            renderAssistantResponse(streamedAnswer, assistantMessage);
+            const errorMessage = document.createElement('div');
+            errorMessage.className = 'chat-message assistant';
+            errorMessage.textContent = `Response interrupted: ${error.message}`;
+            result.appendChild(errorMessage);
+        } else {
+            assistantMessage.textContent = error.message;
+        }
         result.scrollTop = result.scrollHeight;
     } finally {
+        if (activeRequestController === requestController) {
+            activeRequestController = null;
+        }
         button.disabled = false;
         button.textContent = 'Ask AI';
         input.focus();
@@ -264,22 +790,9 @@ async function submitChatQuestion() {
 
 async function initializeSidePanel() {
     try {
-        const tabs = await new Promise((resolve, reject) => {
-            chrome.tabs.query(
-                { active: true, currentWindow: true },
-                (result) => {
-                    if (chrome.runtime.lastError) {
-                        reject(new Error(chrome.runtime.lastError.message));
-                        return;
-                    }
-
-                    resolve(result);
-                }
-            );
-        });
-
-        activeTab = tabs[0];
+        setActiveTab(await queryActiveTab());
     } catch (error) {
+        updateCurrentPageLabel(null);
         showStatus(`Could not initialize Sidekick: ${error.message}`, true);
     }
 }

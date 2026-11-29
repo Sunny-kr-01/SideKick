@@ -8,6 +8,63 @@ const customModelInput = document.getElementById('customModelInput');
 const customModelField = document.getElementById('customModelField');
 const customInstructions = document.getElementById('customInstructions');
 const cheatModeToggle = document.getElementById('cheatModeToggle');
+const providerButtons = [...document.querySelectorAll('.provider-button')];
+const providerApiKeyLabel = document.getElementById('providerApiKeyLabel');
+const providerModelLabel = document.getElementById('providerModelLabel');
+const getApiKeyButton = document.getElementById('getApiKeyButton');
+const providers = {
+    gemini: {
+        name: 'Gemini',
+        apiKeyUrl: 'https://aistudio.google.com/app/apikey',
+        defaultModel: 'gemini-3.5-flash-lite',
+        models: [
+            ['gemini-2.5-flash', 'Gemini 2.5 Flash'],
+            ['gemini-2.5-pro', 'Gemini 2.5 Pro'],
+            ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
+            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'],
+            ['gemini-3.6-flash', 'Gemini 3.6 Flash'],
+            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview']
+        ]
+    },
+    openai: {
+        name: 'OpenAI',
+        apiKeyUrl: 'https://platform.openai.com/api-keys',
+        defaultModel: 'gpt-4.1-mini',
+        models: [
+            ['gpt-4.1', 'GPT-4.1'],
+            ['gpt-4.1-mini', 'GPT-4.1 mini'],
+            ['gpt-4.1-nano', 'GPT-4.1 nano'],
+            ['gpt-4o', 'GPT-4o'],
+            ['gpt-4o-mini', 'GPT-4o mini'],
+            ['o4-mini', 'o4-mini']
+        ]
+    },
+    groq: {
+        name: 'Groq',
+        apiKeyUrl: 'https://console.groq.com/keys',
+        defaultModel: 'llama-3.3-70b-versatile',
+        models: [
+            ['llama-3.3-70b-versatile', 'Llama 3.3 70B'],
+            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant'],
+            ['openai/gpt-oss-120b', 'GPT OSS 120B'],
+            ['openai/gpt-oss-20b', 'GPT OSS 20B'],
+            ['qwen/qwen3-32b', 'Qwen3 32B']
+        ]
+    },
+    anthropic: {
+        name: 'Claude',
+        apiKeyUrl: 'https://console.anthropic.com/settings/keys',
+        defaultModel: 'claude-sonnet-4-5-20250929',
+        models: [
+            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5'],
+            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5'],
+            ['claude-opus-4-1-20250805', 'Claude Opus 4.1']
+        ]
+    }
+};
+const providerDrafts = {};
+let activeProvider = 'gemini';
+let providerInitialized = false;
 const settingsTabs = [
     document.getElementById('generalSettingsTab'),
     document.getElementById('profileSettingsTab')
@@ -84,6 +141,62 @@ function setCheatModeButton(enabled) {
         : 'Enable Cheat Mode';
 }
 
+function getProviderSettingKey(provider, suffix) {
+    return `${provider}${suffix}`;
+}
+
+function getSelectedModel() {
+    return modelSelect.value === 'custom'
+        ? customModelInput.value.trim()
+        : modelSelect.value;
+}
+
+function updateProviderDraft() {
+    providerDrafts[activeProvider] = {
+        apiKey: apiKeyInput.value,
+        model: getSelectedModel()
+    };
+}
+
+function selectProvider(provider) {
+    const config = providers[provider];
+    if (!config) return;
+
+    if (providerInitialized) {
+        updateProviderDraft();
+    }
+    activeProvider = provider;
+    providerInitialized = true;
+    providerButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.provider === provider));
+    });
+    providerApiKeyLabel.textContent = `${config.name} API key`;
+    providerModelLabel.textContent = `${config.name} model`;
+    apiKeyInput.placeholder = `Enter ${config.name} API key`;
+    customModelInput.placeholder = `Enter ${config.name} model name`;
+    getApiKeyButton.textContent = `Get ${config.name} API key`;
+
+    modelSelect.replaceChildren();
+    config.models.forEach(([value, label]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        modelSelect.appendChild(option);
+    });
+    const customOption = document.createElement('option');
+    customOption.value = 'custom';
+    customOption.textContent = 'Custom model...';
+    modelSelect.appendChild(customOption);
+
+    const draft = providerDrafts[provider] || {};
+    apiKeyInput.value = draft.apiKey || '';
+    const model = draft.model || config.defaultModel;
+    const hasModel = config.models.some(([value]) => value === model);
+    modelSelect.value = hasModel ? model : 'custom';
+    customModelInput.value = hasModel ? '' : model;
+    customModelField.hidden = hasModel;
+}
+
 document.getElementById('headerSettings').addEventListener('click', () => {
     showView(document.getElementById('settingsView').hidden ? 'settings' : null);
 });
@@ -101,6 +214,9 @@ document.getElementById('openAskAi').addEventListener('click', () => {
 
 settingsTabs[0].addEventListener('click', () => setSettingsTab('general'));
 settingsTabs[1].addEventListener('click', () => setSettingsTab('profile'));
+providerButtons.forEach((button) => {
+    button.addEventListener('click', () => selectProvider(button.dataset.provider));
+});
 
 selectToggle.addEventListener('click', async () => {
     const enabled = selectToggle.getAttribute('aria-pressed') !== 'true';
@@ -122,34 +238,39 @@ modelSelect.addEventListener('change', () => {
     } else {
         customModelInput.value = '';
     }
+    updateProviderDraft();
 });
 
-document.getElementById('getApiKeyButton').addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://aistudio.google.com/app/apikey' });
+apiKeyInput.addEventListener('input', updateProviderDraft);
+customModelInput.addEventListener('input', updateProviderDraft);
+
+getApiKeyButton.addEventListener('click', () => {
+    chrome.tabs.create({ url: providers[activeProvider].apiKeyUrl });
 });
 
 document.getElementById('saveSettingsButton').addEventListener('click', async () => {
     const apiKey = apiKeyInput.value.trim();
-    const model = modelSelect.value === 'custom'
-        ? customModelInput.value.trim()
-        : modelSelect.value;
+    const model = getSelectedModel();
+    const providerName = providers[activeProvider].name;
 
     if (!apiKey) {
-        showStatus('Enter your Gemini API key.', true, document.getElementById('settingsStatus'));
+        showStatus(`Enter your ${providerName} API key.`, true, document.getElementById('settingsStatus'));
         return;
     }
 
     if (!model) {
-        showStatus('Enter a custom Gemini model name.', true, document.getElementById('settingsStatus'));
+        showStatus(`Enter a custom ${providerName} model name.`, true, document.getElementById('settingsStatus'));
         return;
     }
 
     try {
         await writeStorage({
-            geminiApiKey: apiKey,
-            geminiModel: model,
+            aiProvider: activeProvider,
+            [getProviderSettingKey(activeProvider, 'ApiKey')]: apiKey,
+            [getProviderSettingKey(activeProvider, 'Model')]: model,
             sidekickCustomInstructions: customInstructions.value.trim()
         });
+        updateProviderDraft();
         showStatus('Settings saved.', false, document.getElementById('settingsStatus'));
     } catch (error) {
         showStatus(`Could not save settings: ${error.message}`, true, document.getElementById('settingsStatus'));
@@ -183,8 +304,15 @@ async function initializePopup() {
                 });
             }),
             readStorage([
+                'aiProvider',
                 'geminiApiKey',
                 'geminiModel',
+                'openaiApiKey',
+                'openaiModel',
+                'groqApiKey',
+                'groqModel',
+                'anthropicApiKey',
+                'anthropicModel',
                 'sidekickCustomInstructions',
                 'sidekickSelectionModeEnabled',
                 'docsenseCheatModeEnabled'
@@ -194,21 +322,20 @@ async function initializePopup() {
         activeTab = tabs[0];
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
         setCheatModeButton(settings.docsenseCheatModeEnabled === true);
-        apiKeyInput.value = settings.geminiApiKey || '';
         customInstructions.value = settings.sidekickCustomInstructions || '';
-
-        if (settings.geminiModel) {
-            const hasModel = [...modelSelect.options]
-                .some((option) => option.value === settings.geminiModel);
-
-            if (hasModel) {
-                modelSelect.value = settings.geminiModel;
-            } else {
-                modelSelect.value = 'custom';
-                customModelInput.value = settings.geminiModel;
-                customModelField.hidden = false;
-            }
-        }
+        Object.keys(providers).forEach((provider) => {
+            providerDrafts[provider] = {
+                apiKey: settings[getProviderSettingKey(provider, 'ApiKey')] || '',
+                model: settings[getProviderSettingKey(provider, 'Model')] ||
+                    (provider === 'gemini' ? settings.geminiModel : '') ||
+                    providers[provider].defaultModel
+            };
+        });
+        selectProvider(
+            Object.prototype.hasOwnProperty.call(providers, settings.aiProvider)
+                ? settings.aiProvider
+                : 'gemini'
+        );
 
     } catch (error) {
         showStatus(`Could not load Sidekick settings: ${error.message}`, true);

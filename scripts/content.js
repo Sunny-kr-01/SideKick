@@ -1292,7 +1292,10 @@ Never claim that information appears on the page if it does not.
 
         try {
 
-            const answer = await askAI(prompt);
+            const answer = await askAI(
+                prompt,
+                (partial) => renderStreamingResponse(responseElement, partial)
+            );
 
             if (!popup.isConnected) return;
 
@@ -1473,9 +1476,44 @@ async function renderDocsenseMath(element) {
     }
 }
 
+const streamingRenderState = new WeakMap();
+
 async function displayDocsenseResponse(element, response) {
+    const renderState = streamingRenderState.get(element);
+    if (renderState) {
+        renderState.version += 1;
+        renderState.scheduled = false;
+    }
+
     element.innerHTML = renderSafeMarkdown(String(response ?? ''));
     await renderDocsenseMath(element);
+}
+
+function renderStreamingResponse(element, markdown) {
+    if (!element.isConnected) return;
+
+    let renderState = streamingRenderState.get(element);
+    if (!renderState) {
+        renderState = {
+            version: 0,
+            scheduled: false,
+            markdown: ''
+        };
+        streamingRenderState.set(element, renderState);
+    }
+
+    renderState.markdown = markdown;
+    if (renderState.scheduled) return;
+
+    renderState.scheduled = true;
+    const version = renderState.version;
+    requestAnimationFrame(() => {
+        if (renderState.version !== version) return;
+        renderState.scheduled = false;
+        if (element.isConnected) {
+            element.innerHTML = renderSafeMarkdown(renderState.markdown);
+        }
+    });
 }
 
 function openSearchAssistant() {
@@ -1635,17 +1673,21 @@ function openSearchAssistant() {
             askButton.innerText = 'Searching...';
 
             try {
-                const aiResponse = await askSearchAI(userQuery);
+                const aiResponse = await askSearchAI(
+                    userQuery,
+                    (partial) => renderStreamingResponse(responseElement, partial)
+                );
 
                 if (!popup.isConnected) return;
 
                 const errorMessages = [
-                    'No Gemini API key found.',
                     'Failed to contact background service worker.',
-                    'Gemini API quota exceeded.',
-                    'Gemini is currently under heavy load.',
+                    'AI provider quota exceeded.',
+                    'AI provider is currently under heavy load.',
+                    'AI request failed:',
                     'AI response parsing failed',
-                    'Unknown AI error'
+                    'Unknown AI error',
+                    'No AI response'
                 ];
 
                 const isError =
@@ -1829,55 +1871,76 @@ RESPONSE FORMAT:
 
 }
 
-function askAI(prompt) {
+function askAI(prompt, onChunk) {
     return new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-            { type: 'ASK_GEMINI', prompt },
-            (response) => {
-                if (chrome.runtime.lastError) {
-                    console.error(chrome.runtime.lastError);
-                    resolve('Failed to contact background service worker.');
-                    return;
-                }
+        let streamPort;
+        let streamedText = '';
+        let settled = false;
 
-                if (response?.error) {
-                    const errorMessage =
-                        response.error.message || 'Unknown AI error';
-                    const lower = errorMessage.toLowerCase();
-
-                    if (lower.includes('quota') || lower.includes('429')) {
-                        resolve(
-                            'Gemini API quota exceeded.\n\nYour API key has reached its usage limit.\n\nPlease wait for quota reset or use another API key.'
-                        );
-                        return;
-                    }
-
-                    if (
-                        lower.includes('503') ||
-                        lower.includes('busy') ||
-                        lower.includes('overloaded') ||
-                        lower.includes('unavailable')
-                    ) {
-                        resolve(
-                            'Gemini is currently under heavy load.\n\nRetrying after a few seconds often fixes this issue.'
-                        );
-                        return;
-                    }
-
-                    resolve(errorMessage);
-                    return;
-                }
-
-                const text = response?.candidates?.[0]?.content?.parts
-                    ?.map((part) => part.text)
-                    ?.join('\n');
-                resolve(text || 'No AI response');
+        const resolveError = (errorMessage) => {
+            const lower = errorMessage.toLowerCase();
+            if (lower.includes('quota') || lower.includes('429')) {
+                resolve(
+                    'AI provider quota exceeded.\n\nYour API key may have reached its usage limit. Please wait for quota reset or try another provider.'
+                );
+            } else if (
+                lower.includes('503') ||
+                lower.includes('busy') ||
+                lower.includes('overloaded') ||
+                lower.includes('unavailable')
+            ) {
+                resolve(
+                    'AI provider is currently under heavy load.\n\nRetrying after a few seconds often fixes this issue.'
+                );
+            } else {
+                resolve(`AI request failed: ${errorMessage}`);
             }
-        );
+        };
+
+        try {
+            streamPort = chrome.runtime.connect({ name: 'ASK_AI_STREAM' });
+            streamPort.onMessage.addListener((message) => {
+                if (settled) return;
+
+                if (message.type === 'chunk') {
+                    streamedText += message.text;
+                    if (typeof onChunk === 'function') {
+                        onChunk(streamedText);
+                    }
+                    return;
+                }
+
+                settled = true;
+                if (message.type === 'error') {
+                    resolveError(message.error?.message || 'Unknown AI error');
+                } else if (message.type === 'complete') {
+                    resolve(streamedText || 'No AI response');
+                } else {
+                    resolve('AI response stream ended unexpectedly.');
+                }
+                streamPort.disconnect();
+            });
+
+            streamPort.onDisconnect.addListener(() => {
+                if (settled) return;
+                settled = true;
+                const runtimeError = chrome.runtime.lastError;
+                if (runtimeError) console.error(runtimeError);
+                resolve('Failed to contact background service worker.');
+            });
+
+            streamPort.postMessage({
+                type: 'ASK_AI_STREAM',
+                prompt
+            });
+        } catch (error) {
+            console.error('Could not start AI response stream:', error);
+            resolve('Failed to contact background service worker.');
+        }
     });
 }
 
-async function askSearchAI(userQuery) {
+async function askSearchAI(userQuery, onChunk) {
 
     const data =
         window.docsenseData;
@@ -2021,7 +2084,8 @@ Return at most 3 SECTION markers.
 
     const response =
         await askAI(
-            prompt
+            prompt,
+            onChunk
         );
 
     return response;
@@ -2236,7 +2300,13 @@ function injectHeadingButtons(sections) {
                     );
 
                 const aiResponse =
-                    await askAI(prompt);
+                    await askAI(
+                        prompt,
+                        (partial) => renderStreamingResponse(
+                            responseElement,
+                            partial
+                        )
+                    );
 
 
 
@@ -2376,7 +2446,13 @@ function injectCodeButtons(codeBlocks) {
                     );
 
                 const aiResponse =
-                    await askAI(prompt);
+                    await askAI(
+                        prompt,
+                        (partial) => renderStreamingResponse(
+                            responseElement,
+                            partial
+                        )
+                    );
 
 
 
@@ -2958,7 +3034,10 @@ function showSelectionExplainButton(selectionText) {
         try {
 
             const prompt = buildSelectionPrompt(textToUse);
-            const aiResponse = await askAI(prompt);
+            const aiResponse = await askAI(
+                prompt,
+                (partial) => renderStreamingResponse(responseElement, partial)
+            );
 
             if (!popup.isConnected) return;
 
@@ -3416,7 +3495,10 @@ ${textToExplain}
 `;
 
         try {
-            const response = await askAI(prompt);
+            const response = await askAI(
+                prompt,
+                (partial) => renderStreamingResponse(answer, partial)
+            );
 
             if (answer.isConnected) {
                 await displayDocsenseResponse(

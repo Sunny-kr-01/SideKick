@@ -43,10 +43,8 @@
       height: 36px;
       display: grid;
       place-items: center;
-      border-radius: 12px;
-      background: #30394c;
-      color: #f3f4f8;
     }
+    .brand-mark img { width: 34px; height: 34px; object-fit: contain; transform: translateY(2px); }
 
     main {
       flex: 1;
@@ -59,6 +57,7 @@
     [hidden] { display: none !important; }
     h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.3px; }
     p { margin: 0; color: #a4a5b1; line-height: 1.5; font-size: 13px; }
+    .current-page { margin-top: 6px; color: #858894; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .field { display: block; margin: 0 0 12px; }
     .field span { display: block; margin-bottom: 6px; color: #b7b8c2; font-size: 12px; }
     textarea {
@@ -97,7 +96,27 @@
     }
     .chat-message { margin: 0 0 10px; padding: 10px; border-radius: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .chat-message.user { margin-left: 24px; background: #343749; }
-    .chat-message.assistant { margin-right: 12px; background: #2b2d36; }
+    .chat-message.assistant { margin-right: 12px; background: #2b2d36; white-space: normal; }
+    .chat-message.assistant p { margin: 0 0 9px; line-height: 1.55; }
+    .chat-message.assistant p:last-child { margin-bottom: 0; }
+    .chat-message.assistant h1, .chat-message.assistant h2, .chat-message.assistant h3,
+    .chat-message.assistant h4, .chat-message.assistant h5, .chat-message.assistant h6 {
+      margin: 14px 0 7px;
+      color: #f0f0f5;
+      line-height: 1.3;
+    }
+    .chat-message.assistant h1:first-child, .chat-message.assistant h2:first-child,
+    .chat-message.assistant h3:first-child { margin-top: 0; }
+    .chat-message.assistant ul, .chat-message.assistant ol { margin: 5px 0 10px; padding-left: 22px; }
+    .chat-message.assistant li { margin: 3px 0; }
+    .chat-message.assistant blockquote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 3px solid #7378df; color: #c3c4d0; }
+    .chat-message.assistant pre { margin: 8px 0 10px; padding: 10px; overflow-x: auto; border: 1px solid #3b3d48; border-radius: 8px; background: #1d1f26; white-space: pre; }
+    .chat-message.assistant code { padding: 2px 4px; border-radius: 4px; background: #1d1f26; font-family: Consolas, "Courier New", monospace; font-size: .92em; }
+    .chat-message.assistant pre code { padding: 0; background: transparent; font-size: 12px; }
+    .chat-message.assistant table { display: block; max-width: 100%; margin: 8px 0 10px; overflow-x: auto; border-collapse: collapse; }
+    .chat-message.assistant th, .chat-message.assistant td { padding: 5px 8px; border: 1px solid #454752; text-align: left; }
+    .chat-message.assistant th { background: #343642; }
+    .chat-message.assistant a { color: #a9adff; text-decoration: underline; }
     .jump-button {
       display: block;
       width: 100%;
@@ -121,10 +140,7 @@
   <header class="header">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <rect x="4" y="6" width="16" height="13" rx="4" stroke="currentColor" stroke-width="2"/>
-          <path d="M9 4v2m6-2v2M8 12h.01M16 12h.01M9 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+        <img src="images/icon-128.png" alt="">
       </span>
       <span>Sidekick</span>
     </div>
@@ -134,6 +150,7 @@
     <section class="view" id="askView">
       <h1>Ask AI</h1>
       <p>Ask a question about the current webpage.</p>
+      <p class="current-page" id="currentPageLabel" title="Current browser tab" aria-live="polite">Checking current tab...</p>
       <div class="chat-history" id="askResult" role="log" aria-live="polite"></div>
       <form id="askForm" class="ask-form">
         <label class="field" for="askInput">
@@ -146,6 +163,7 @@
   </main>
 
   <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
+  <script src="libs/marked.min.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

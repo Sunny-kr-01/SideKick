@@ -13,15 +13,15 @@
 <p>Sidekick is a Chrome extension that helps users understand and explore webpages with AI-powered explanations, search, and chat.</p>
 
 <h2>Information We Collect</h2>
-<p>Sidekick does not automatically collect personal information for the developer. Text selected by the user may contain personal information; selection capture stores it locally, and page or selection content is sent to Google only when the user requests an AI response.</p>
+<p>Sidekick does not automatically collect personal information for the developer. Text selected by the user may contain personal information; selection capture stores it locally, and page or selection content is sent to the AI provider selected by the user only when the user requests an AI response.</p>
 
-<p>When selection capture is enabled, selected text and nearby page context are stored locally in the browser so they remain available after the popup closes. The extension may read webpage content to provide contextual explanations. Page content is sent to Google's Gemini API only when the user requests an AI explanation, Find result, or Ask AI response.</p>
+<p>When selection capture is enabled, selected text and nearby page context are stored locally in the browser so they remain available after the popup closes. The extension may read webpage content to provide contextual explanations. Page content is sent to the selected provider's API only when the user requests an AI explanation, Find result, or Ask AI response.</p>
 
 <h2>API Key Storage</h2>
-<p>Users provide their own Google Gemini API key. The API key is stored locally in the user's browser using Chrome storage APIs and is not transmitted to the developer.</p>
+<p>Users provide their own API key for Gemini, OpenAI, Groq, or Anthropic. API keys are stored locally in the user's browser using Chrome storage APIs and are not transmitted to the developer.</p>
 
 <h2>Third-Party Services</h2>
-<p>When users request an AI response, relevant webpage content and the user's prompt may be sent to Google's Gemini API. Requests are made by the extension's background service worker using the user's locally stored API key.</p>
+<p>When users request an AI response, relevant webpage content and the user's prompt may be sent to the selected provider's API. Requests are made by the extension's background service worker using the user's locally stored API key. Each provider handles data according to its own privacy policy and terms.</p>
 
 <h2>Data Sharing</h2>
 <p>Sidekick does not sell user data and does not use information for advertising or marketing purposes.</p>

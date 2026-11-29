@@ -42,10 +42,8 @@
       height: 36px;
       display: grid;
       place-items: center;
-      border-radius: 12px;
-      background: #30394c;
-      color: #f3f4f8;
     }
+    .brand-mark img { width: 34px; height: 34px; object-fit: contain; transform: translateY(2px); }
 
     .icon-button {
       width: 36px;
@@ -58,6 +56,7 @@
       color: #a7a9b5;
       cursor: pointer;
     }
+    .settings-image { width: 22px; height: 22px; display: block; filter: invert(1); mix-blend-mode: screen; opacity: .8; }
 
     .icon-button:hover, .nav-button:hover .nav-icon { background: #292b34; color: #fff; }
     main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 14px; }
@@ -136,6 +135,46 @@
     .settings-tab[aria-selected="true"] { border-color: #7378df; color: #fff; background: #303442; }
     .settings-panel { min-height: 0; }
     .settings-profile { padding: 12px; border-radius: 10px; background: #22242c; }
+    .provider-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+    .provider-options { display: grid; grid-template-columns: repeat(4, 46px); justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+    .provider-button {
+      width: 46px;
+      height: 46px;
+      min-width: 46px;
+      padding: 4px;
+      margin: 0;
+      border: 1px solid #4b5563;
+      border-radius: 50%;
+      background: #f9fafb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: transform .18s ease, box-shadow .18s ease;
+      cursor: pointer;
+    }
+    .provider-button:hover { background: #fff; transform: translateY(-1px) scale(1.04); }
+    .provider-button[aria-pressed="true"] {
+      border: 3px solid #fff;
+      background: #fff;
+      box-shadow: 0 0 0 3px #7c3aed, 0 0 15px 4px rgba(167, 139, 250, .75);
+      transform: scale(1.06);
+    }
+    .provider-button:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+    .provider-logo { width: 34px; height: 34px; display: block; object-fit: contain; }
+    .provider-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .provider-note { margin: -4px 0 14px; color: #d1d5db; font-size: 11px; line-height: 1.4; }
     .status { min-height: 18px; margin-top: 10px; color: #b9b9c5; font-size: 12px; }
     .status:empty { display: none; }
     .status.error { color: #ff9a9a; }
@@ -179,18 +218,12 @@
   <header class="header">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <rect x="4" y="6" width="16" height="13" rx="4" stroke="currentColor" stroke-width="2"/>
-          <path d="M9 4v2m6-2v2M8 12h.01M16 12h.01M9 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+        <img src="../images/icon-128.png" alt="">
       </span>
       <span>Sidekick</span>
     </div>
     <button id="headerSettings" class="icon-button" type="button" aria-label="Open settings" title="Settings">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.8"/>
-        <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3H3.7a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-      </svg>
+      <img class="settings-image" src="../images/settings-icon.webp" alt="">
     </button>
   </header>
 
@@ -202,33 +235,44 @@
         <button class="settings-tab" id="profileSettingsTab" type="button" role="tab" aria-controls="profileSettingsPanel" aria-selected="false">Profile</button>
       </div>
       <section class="settings-panel" id="generalSettingsPanel" role="tabpanel" aria-labelledby="generalSettingsTab">
-        <p style="margin-bottom:16px">Configure Gemini and your response preferences.</p>
+        <span class="provider-label">AI provider</span>
+        <div class="provider-options" role="group" aria-label="AI provider">
+          <button class="provider-button" type="button" data-provider="gemini" aria-label="Gemini" title="Gemini" aria-pressed="true">
+            <img class="provider-logo" src="https://tse4.mm.bing.net/th/id/OIP.umfUzNjKLT1bMF25L3QPoAHaHa?r=0&rs=1&amp;pid=ImgDetMain&amp;o=7&amp;rm=3" alt="">
+            <span class="provider-name">Gemini</span>
+          </button>
+          <button class="provider-button" type="button" data-provider="openai" aria-label="ChatGPT" title="ChatGPT" aria-pressed="false">
+            <img class="provider-logo" src="https://img.icons8.com/ios11/1200/chatgpt.jpg" alt="">
+            <span class="provider-name">ChatGPT</span>
+          </button>
+          <button class="provider-button" type="button" data-provider="groq" aria-label="Groq" title="Groq" aria-pressed="false">
+            <img class="provider-logo" src="https://images.seeklogo.com/logo-png/60/1/groq-icon-logo-png_seeklogo-605779.png" alt="">
+            <span class="provider-name">Groq</span>
+          </button>
+          <button class="provider-button" type="button" data-provider="anthropic" aria-label="Claude" title="Claude" aria-pressed="false">
+            <img class="provider-logo" src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Claude-ai-icon.svg/3840px-Claude-ai-icon.svg.png" alt="">
+            <span class="provider-name">Claude</span>
+          </button>
+        </div>
+        <p class="provider-note">Sidekick sends requests to the selected provider. Use that provider's own API key.</p>
         <label class="field" for="apiKeyInput">
-          <span>Gemini API key</span>
+          <span id="providerApiKeyLabel">Gemini API key</span>
           <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Enter Gemini API key">
         </label>
         <label class="field" for="modelSelect">
-          <span>Gemini model</span>
-          <select id="modelSelect">
-            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-            <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
-            <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite</option>
-            <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
-            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview</option>
-            <option value="custom">Custom model...</option>
-          </select>
+          <span id="providerModelLabel">Gemini model</span>
+          <select id="modelSelect"></select>
         </label>
         <label class="field" id="customModelField" for="customModelInput" hidden>
           <span>Custom model name</span>
-          <input type="text" id="customModelInput" placeholder="Enter Gemini model name">
+          <input type="text" id="customModelInput" placeholder="Enter model name">
         </label>
         <label class="field" for="customInstructions">
           <span>Custom response instructions (optional)</span>
           <textarea id="customInstructions" placeholder="For example: Keep answers concise and include examples."></textarea>
         </label>
         <div class="action-row">
-          <button class="secondary-button" id="getApiKeyButton" type="button">Get API key</button>
+          <button class="secondary-button" id="getApiKeyButton" type="button">Get Gemini API key</button>
           <button class="primary-button" id="saveSettingsButton" type="button">Save settings</button>
         </div>
         <div class="status" id="settingsStatus" role="status" aria-live="polite"></div>
