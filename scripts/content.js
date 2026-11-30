@@ -6,34 +6,137 @@
 
     window.docsenseInjected = true;
 
+    // Keep injected icons independent of extension-origin URL access.
+    const injectedLogoUrl = 'data:image/png;base64,' +
+        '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';
+
     let selectionMode = false;
     let cheatModeEnabled = false;
 
     let capturedSelection = null;
 
+    chrome.storage.session.get(['docsenseCheatModeEnabled'], (result) => {
+        if (chrome.runtime.lastError) {
+            console.error(
+                '[Sidekick] Could not read Cheat Mode session state:',
+                chrome.runtime.lastError.message
+            );
+            return;
+        }
+
+        cheatModeEnabled = result.docsenseCheatModeEnabled === true;
+        applyCheatMode();
+    });
+
     chrome.storage.local.get(
-        [
-            'docsenseCheatModeEnabled',
-            'sidekickSelectionModeEnabled',
-            'sidekickLastSelection'
-        ],
+        ['sidekickSelectionModeEnabled', 'sidekickLastSelection'],
         (result) => {
-            cheatModeEnabled = result.docsenseCheatModeEnabled === true;
+            if (chrome.runtime.lastError) {
+                console.error(
+                    '[Sidekick] Could not read local settings:',
+                    chrome.runtime.lastError.message
+                );
+                return;
+            }
+
             selectionMode = result.sidekickSelectionModeEnabled === true;
             capturedSelection = result.sidekickLastSelection || null;
-            applyCheatMode();
         }
     );
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName !== 'local') return;
-
-        if (changes.docsenseCheatModeEnabled) {
-            cheatModeEnabled =
-                changes.docsenseCheatModeEnabled.newValue === true;
-
-            applyCheatMode();
+        if (areaName === 'session') {
+            if (changes.docsenseCheatModeEnabled) {
+                cheatModeEnabled =
+                    changes.docsenseCheatModeEnabled.newValue === true;
+                applyCheatMode();
+            }
+            return;
         }
+
+        if (areaName !== 'local') return;
 
         if (changes.sidekickSelectionModeEnabled) {
             selectionMode =
@@ -375,12 +478,12 @@ function extractPageData() {
 }
 
 function getPopupPageContext() {
-    const root = getArticleRoot();
-    const text = (root?.innerText || document.body?.innerText || '')
+    const extractedData = extractPageData();
+    const text = (extractedData?.text || document.body?.innerText || '')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
         .slice(0, 24000);
-    const sections = (window.docsenseData?.sections || extractSections(root))
+    const sections = (extractedData?.sections || [])
         .slice(0, 60)
         .map((section) => ({
             heading: section.heading,
@@ -433,49 +536,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 });
 
-function addDocsenseTooltip(button) {
-    const tooltip = document.createElement('span');
-
-    tooltip.textContent =
-        'Click to explain · Right-click to ask anything';
-
-    tooltip.style.cssText = `
-        position: fixed;
-        display: none;
-        padding: 7px 10px;
-        background: #1c1c1c;
-        color: white;
-        border: 1px solid #444;
-        border-radius: 8px;
-        font: 12px/1.4 sans-serif;
-        white-space: nowrap;
-        z-index: 2147483647;
-        pointer-events: none;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-    `;
-
-    document.body.appendChild(tooltip);
-
-    button.addEventListener('mouseenter', () => {
-        const rect = button.getBoundingClientRect();
-
-        tooltip.style.left = `${Math.min(
-            rect.left,
-            window.innerWidth - tooltip.offsetWidth - 12
-        )}px`;
-
-        tooltip.style.top = `${rect.bottom + 6}px`;
-        tooltip.style.display = 'block';
-    });
-
-    button.addEventListener('mouseleave', () => {
-        tooltip.style.display = 'none';
-    });
-}
-
 function styleInjectedButton(button) {
 
-    button.src = chrome.runtime.getURL('images/logo.png');
+    button.src = injectedLogoUrl;
 
     button.alt = 'Sidekick';
 
@@ -484,6 +547,9 @@ function styleInjectedButton(button) {
 
     button.style.minWidth = '36px';
     button.style.minHeight = '36px';
+
+    button.style.boxSizing = 'border-box';
+    button.style.padding = '10px';
 
     button.style.display = 'inline-block';
 
@@ -522,22 +588,7 @@ function styleInjectedButton(button) {
     button.style.display =
         'inline-block';
 
-    button.addEventListener('mouseenter', () => {
-
-        button.style.transform = 'scale(1.12)';
-        button.style.opacity = '1';
-
-    });
-
-    button.addEventListener('mouseleave', () => {
-
-        button.style.transform = 'scale(1)';
-        button.style.opacity = '0.88';
-
-    });
-
-    addDocsenseTooltip(button);
-
+    return true;
 }
 
 function addDocsenseMaximizeButton(popup) {
@@ -796,7 +847,6 @@ function enablePopupDragging(popup, ignoreSelector = '') {
         if (
             event.target.closest(
                 '.docsense-response, .docsense-custom-response, ' +
-                '.docsense-search-response, .docsense-search-input, ' +
                 '.docsense-custom-input, button, textarea, input, a'
             )
         ) {
@@ -1516,228 +1566,6 @@ function renderStreamingResponse(element, markdown) {
     });
 }
 
-function openSearchAssistant() {
-
-    removeExistingPopup();
-
-    const popup =
-        document.createElement('div');
-
-    popup.className =
-        'docsense-popup';
-
-    popup.style.position =
-        'fixed';
-
-    popup.style.top = '70px';
-
-    popup.style.right = '20px';
-
-    popup.style.width = '420px';
-
-    popup.style.maxWidth = '90vw';
-
-    popup.style.background =
-        'rgba(20,20,20,0.96)';
-
-    popup.style.border =
-        '1px solid rgba(255,255,255,0.08)';
-
-    popup.style.borderRadius =
-        '18px';
-
-    popup.style.padding =
-        '16px';
-
-    popup.style.zIndex =
-        '999999';
-
-    popup.style.color =
-        'white';
-
-    popup.style.fontFamily =
-        'sans-serif';
-
-    popup.style.boxShadow =
-        '0 8px 24px rgba(0,0,0,0.35)';
-
-    popup.innerHTML = `
-        <div style="
-            font-size:18px;
-            font-weight:700;
-            margin-bottom:14px;
-            padding-right:36px;
-        ">
-            Sidekick
-        </div>
-
-        <button type="button" class="docsense-search-close"
-            aria-label="Close"
-            style="
-                position:absolute;
-                top:10px;
-                right:10px;
-                width:28px;
-                height:28px;
-                min-width:28px;
-                min-height:28px;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-                box-sizing:border-box;
-                padding:0;
-                border:none;
-                background:transparent;
-                color:white;
-                font-size:22px;
-                line-height:1;
-                cursor:pointer;
-                opacity:0.85;
-            ">×</button>
-
-        <textarea
-            class="docsense-search-input"
-            placeholder="Ask about this documentation..."
-            style="
-                width:100%;
-                height:90px;
-                resize:none;
-                border:none;
-                outline:none;
-                border-radius:12px;
-                padding:12px;
-                background:#111;
-                color:white;
-                font-size:14px;
-                margin-bottom:12px;
-                box-sizing:border-box;
-            "
-        ></textarea>
-
-        <button
-            class="docsense-search-btn"
-            style="
-                width:100%;
-                padding:12px;
-                border:none;
-                border-radius:12px;
-                background:#8b5cf6;
-                color:white;
-                font-weight:600;
-                cursor:pointer;
-            "
-        >
-            Ask
-        </button>
-
-        <div
-            class="docsense-search-response docsense-custom-response"
-            style="
-                margin-top:16px;
-                max-height:55vh;
-                overflow-y:auto;
-                overflow-x:hidden;
-                line-height:1.7;
-                opacity:1;
-                padding-right:6px;
-                overflow-wrap:anywhere;
-            "
-        ></div>
-    `;
-
-    const askButton =
-        popup.querySelector('.docsense-search-btn');
-
-    askButton.addEventListener(
-        'click',
-        async () => {
-            const input =
-                popup.querySelector(
-                    '.docsense-search-input'
-                );
-
-            const responseElement =
-                popup.querySelector(
-                    '.docsense-search-response'
-                );
-
-            const userQuery =
-                input.value.trim();
-
-            if (!userQuery) {
-                return;
-            }
-
-            responseElement.innerText = 'Thinking...';
-            askButton.disabled = true;
-            askButton.innerText = 'Searching...';
-
-            try {
-                const aiResponse = await askSearchAI(
-                    userQuery,
-                    (partial) => renderStreamingResponse(responseElement, partial)
-                );
-
-                if (!popup.isConnected) return;
-
-                const errorMessages = [
-                    'Failed to contact background service worker.',
-                    'AI provider quota exceeded.',
-                    'AI provider is currently under heavy load.',
-                    'AI request failed:',
-                    'AI response parsing failed',
-                    'Unknown AI error',
-                    'No AI response'
-                ];
-
-                const isError =
-                    typeof aiResponse === 'string' &&
-                    errorMessages.some(message =>
-                        aiResponse.includes(message)
-                    );
-
-                if (isError) {
-                    responseElement.innerText = aiResponse;
-                } else {
-                    responseElement.innerHTML =
-                        formatSearchResponse(aiResponse);
-                    await renderDocsenseMath(responseElement);
-                }
-
-            } catch (error) {
-                console.error(
-                    'Sidekick Search Assistant error:',
-                    error
-                );
-
-                if (popup.isConnected) {
-                    responseElement.innerText =
-                        'Something went wrong while searching. Please try again.';
-                }
-
-            } finally {
-                if (popup.isConnected) {
-                    askButton.disabled = false;
-                    askButton.innerText = 'Ask';
-                }
-            }
-        }
-    );
-
-
-
-    document.body.appendChild(popup);
-    addDocsenseMaximizeButton(popup);
-    enablePopupDragging(popup, '.docsense-search-close');
-    popup.querySelector('.docsense-search-close')
-        .addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            popup.remove();
-        });
-
-}
-
 function buildHeadingPrompt(title, content) {
 
     return `
@@ -1940,277 +1768,6 @@ function askAI(prompt, onChunk) {
     });
 }
 
-async function askSearchAI(userQuery, onChunk) {
-
-    const data =
-        window.docsenseData;
-
-    if (!data) {
-        return 'No page data found.';
-    }
-
-    const relevantSections =
-        data.sections
-            .filter((section) => {
-
-                const combined =
-                    (
-                        section.heading +
-                        ' ' +
-                        section.content.join(' ')
-                    ).toLowerCase();
-
-                const queryWords =
-                    userQuery
-                        .toLowerCase()
-                        .split(/\s+/)
-                        .filter(
-                            word =>
-                                word.length > 2
-                        );
-                return queryWords.some(
-                    word =>
-                        combined.includes(word)
-                );
-
-            })
-            .slice(0, 5);
-    if (relevantSections.length === 0) {
-
-        return 'I could not find a relevant section on this page. Try searching with different keywords or check another documentation page.';
-
-    }
-
-    const formattedSections =
-        relevantSections.map(
-            (section) => {
-
-                return `
-SECTION ID:
-${section.id}
-
-SECTION TITLE:
-${section.heading}
-
-CONTENT:
-${section.content
-                        .slice(0, 3)
-                        .join('\n')}
-`;
-            }
-        ).join('\n\n');
-
-    const prompt = `
-You are Sidekick, a webpage learning and implementation assistant.
-
-CURRENT PAGE:
-${data.url}
-
-PAGE TITLE:
-${data.title}
-
-USER QUESTION:
-${userQuery}
-
-RELEVANT DOCUMENTATION SECTIONS:
-${formattedSections}
-
-Your goal is to help the user LEARN from the documentation and then
-apply that knowledge to solve their problem.
-
-Write the response in these three parts, in this exact order.
-
-## 1. Learn the Relevant Sections
-
-Identify the documentation sections that help the user understand
-the concepts needed to solve their problem.
-
-For each section:
-- Give its exact title from the supplied documentation.
-- Explain what the user should learn from it.
-- Explain why that knowledge matters for their specific goal.
-
-Recommend sections based on relevance, not simply because they
-appear in the supplied extracts. Include only sections that genuinely
-help the user.
-
-## 2. How the Concepts Work Together
-
-Explain how the recommended sections connect to one another.
-Show how the concepts build toward the user's goal.
-
-Do not repeat the first section or jump straight into the full solution.
-
-## 3. Full Process — Complete Solution
-
-Now answer the user's original question with a complete, practical
-solution.
-
-- Give ordered implementation steps.
-- Include relevant, usable code examples when appropriate.
-- Explain where the code belongs and how it works.
-- Explain important configuration and common mistakes.
-- Make the solution consistent with the concepts discussed above.
-- If required information is missing from the supplied documentation,
-  clearly identify assumptions or additional knowledge being used.
-
-STYLE:
-- Start immediately with useful content; no greetings or self-introductions.
-- Use readable Markdown, short paragraphs, headings, lists, and code blocks.
-- Be specific and technically accurate.
-- Do not repeat information unnecessarily.
-- Adapt the depth to the complexity of the question.
-- If the question is very simple, keep the learning section brief.
-- If no relevant sections were found, say so honestly rather than inventing
-  section titles.
-- Never invent documentation section titles or claim that an unprovided
-  section supports a statement.
-
-RELEVANT SECTION NAVIGATION:
-
-For every recommended documentation section:
-
-1. Explain what the user should learn from it.
-2. Explain why it helps with their goal.
-3. Immediately output SECTION: Exact Section Title on its own line.
-
-Do not collect all SECTION lines at the end.
-Place each marker directly after its recommendation.
-Do not put SECTION markers inside code blocks.
-Do not add SECTION markers to the final solution.
-Use only exact section titles supplied in the documentation context.
-Return at most 3 SECTION markers.
-`;
-
-    const response =
-        await askAI(
-            prompt,
-            onChunk
-        );
-
-    return response;
-
-}
-
-function formatSearchResponse(text) {
-    const lines = String(text ?? '').split(/\r?\n/);
-    const container = document.createElement('div');
-
-    let markdownBuffer = '';
-
-    const sections = window.docsenseData?.sections || [];
-    const addedTitles = new Set();
-
-    function flushMarkdown() {
-        if (!markdownBuffer.trim()) {
-            markdownBuffer = '';
-            return;
-        }
-
-        const content = document.createElement('div');
-        content.innerHTML = renderSafeMarkdown(markdownBuffer);
-        container.appendChild(content);
-        markdownBuffer = '';
-    }
-
-    function addSectionButton(rawTitle) {
-        const title = rawTitle
-            .replace(/\*\*/g, '')
-            .replace(/`/g, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-
-        if (!title || /^\[.*\]$/.test(title)) return;
-
-        const normalizedTitle = title.toLowerCase();
-
-        if (addedTitles.has(normalizedTitle)) return;
-
-        const normalize = value =>
-            String(value ?? '')
-                .replace(/\s+/g, ' ')
-                .trim()
-                .toLowerCase();
-
-        const section = sections.find(
-            item => normalize(item.heading) === normalizedTitle
-        );
-
-        // Never display a navigation button for a nonexistent heading.
-        if (!section?.element) return;
-
-        addedTitles.add(normalizedTitle);
-
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'docsense-jump-btn';
-        button.textContent = `Go to ${section.heading}`;
-        button.dataset.section = section.heading;
-
-        button.style.cssText = `
-            width:100%;
-            margin-top:10px;
-            padding:10px;
-            border:none;
-            border-radius:10px;
-            background:#27272a;
-            color:white;
-            cursor:pointer;
-        `;
-
-        container.appendChild(button);
-    }
-
-    for (const line of lines) {
-        const match = line.match(
-            /^\s*(?:[-*]\s*)?(?:\*\*)?SECTION\s*:\s*(.+?)(?:\*\*)?\s*$/i
-        );
-
-        if (match) {
-            // Render the explanation before inserting its navigation button.
-            flushMarkdown();
-            addSectionButton(match[1]);
-        } else {
-            markdownBuffer += line + '\n';
-        }
-    }
-
-    flushMarkdown();
-
-    setTimeout(() => {
-        document
-            .querySelectorAll('.docsense-jump-btn')
-            .forEach(button => {
-                button.addEventListener('click', () => {
-                    const title = button.dataset.section
-                        .toLowerCase()
-                        .trim();
-
-                    const exactMatch = window.docsenseData.sections.find(
-                        s => s.heading.toLowerCase().trim() === title
-                    );
-
-                    const partialMatch = window.docsenseData.sections.find(
-                        s => s.heading.toLowerCase().trim().includes(title)
-                    );
-
-                    const section = exactMatch || partialMatch;
-
-                    if (section?.element) {
-                        section.element.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'center'
-                        });
-                    }
-                });
-            });
-    }, 0);
-
-    // Return the rendered markup for the existing response container.
-    return container.innerHTML;
-
-}
-
 function injectHeadingButtons(sections) {
 
     sections.forEach((sectionData) => {
@@ -2246,20 +1803,9 @@ function injectHeadingButtons(sections) {
             'docsense-heading-button'
         );
 
-        styleInjectedButton(button);
-        button.style.opacity = '0';
-        button.style.pointerEvents = 'none';
-        button.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
-
-        headingElement.addEventListener('mouseenter', () => {
-            button.style.opacity = '0.88';
-            button.style.pointerEvents = 'auto';
-        });
-
-        headingElement.addEventListener('mouseleave', () => {
-            button.style.opacity = '0';
-            button.style.pointerEvents = 'none';
-        });
+        if (!styleInjectedButton(button)) {
+            return;
+        }
 
         button.addEventListener(
             'click',
@@ -2366,6 +1912,14 @@ function injectCodeButtons(codeBlocks) {
             return;
         }
 
+        const button =
+            document.createElement('img');
+
+        button.classList.add('docsense-code-explain-button');
+        if (!styleInjectedButton(button)) {
+            return;
+        }
+
         const wrapper = document.createElement('div');
 
         wrapper.className =
@@ -2381,37 +1935,15 @@ function injectCodeButtons(codeBlocks) {
 
         wrapper.appendChild(codeElement);
 
-        const button =
-            document.createElement('img');
-
-        button.classList.add('docsense-code-explain-button');
-        styleInjectedButton(button);
-
         button.style.position = 'absolute';
         button.style.top = '10px';
         button.style.right = '10px';
         button.style.width = '22px';
         button.style.height = '22px';
-        button.style.opacity = '0';
-        button.style.pointerEvents = 'none';
-        button.style.transition = 'opacity 0.2s ease';
+        button.style.minWidth = '22px';
+        button.style.minHeight = '22px';
+        button.style.padding = '6.5px';
         button.style.zIndex = '99999';
-
-        wrapper.addEventListener(
-            'mouseenter',
-            () => {
-                button.style.opacity = '1';
-                button.style.pointerEvents = 'auto';
-            }
-        );
-
-        wrapper.addEventListener(
-            'mouseleave',
-            () => {
-                button.style.opacity = '0';
-                button.style.pointerEvents = 'none';
-            }
-        );
 
         button.addEventListener(
             'click',
@@ -2491,333 +2023,6 @@ function injectCodeButtons(codeBlocks) {
         wrapper.appendChild(button);
 
     });
-
-}
-
-function injectFloatingSearchButton() {
-
-    if (
-        document.querySelector(
-            '.docsense-floating-search'
-        )
-    ) {
-        return;
-    }
-
-    const button =
-        document.createElement('div');
-
-    button.className =
-        'docsense-floating-search';
-
-    button.innerHTML = `
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-    <circle
-        cx="11"
-        cy="11"
-        r="7"
-        stroke="currentColor"
-        stroke-width="2"
-    />
-    <path
-        d="M20 20L16.5 16.5"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-    />
-</svg>
-`;
-
-    button.style.position = 'fixed';
-
-    button.style.top = '70px';
-
-    button.style.right = '20px';
-
-    button.style.zIndex = '999999';
-
-    button.style.width =
-        '40px';
-
-    button.style.height =
-        '40px';
-
-    button.style.display =
-        'flex';
-
-    button.style.alignItems =
-        'center';
-
-    button.style.justifyContent =
-        'center';
-
-    button.style.borderRadius =
-        '999px';
-
-    button.style.background =
-        'rgba(139,92,246,0.12)';
-
-    button.style.backdropFilter =
-        'blur(8px)';
-
-    button.style.border =
-        '1px solid rgba(139,92,246,0.30)';
-
-    button.style.color =
-        '#8b5cf6';
-
-    button.style.fontWeight =
-        '600';
-
-    button.style.fontSize =
-        '14px';
-
-    button.style.cursor =
-        'pointer';
-
-    button.style.boxShadow =
-        '0 4px 18px rgba(0,0,0,0.12)';
-
-    button.style.fontFamily =
-        'sans-serif';
-
-    button.style.transition =
-        'all 0.22s ease';
-
-    button.addEventListener(
-        'click',
-        (event) => {
-
-            event.stopPropagation();
-
-            openSearchAssistant();
-
-        }
-    );
-
-    document.body.appendChild(button);
-
-    const selectionButton =
-        document.createElement('div');
-
-    selectionButton.className =
-        'docsense-selection-toggle';
-
-    selectionButton.style.position =
-        'fixed';
-
-    selectionButton.style.bottom =
-        '20px';
-
-    selectionButton.style.right =
-        '20px';
-
-    selectionButton.style.zIndex =
-        '999999';
-
-    selectionButton.style.width =
-        '40px';
-
-    selectionButton.style.height =
-        '40px';
-
-    selectionButton.style.display =
-        'flex';
-
-    selectionButton.style.alignItems =
-        'center';
-
-    selectionButton.style.justifyContent =
-        'center';
-
-    selectionButton.style.paddingLeft =
-        '3px';
-
-    selectionButton.style.transition =
-        'all 0.22s ease';
-
-    selectionButton.style.borderRadius =
-        '999px';
-
-    selectionButton.style.background =
-        'rgba(139,92,246,0.12)';
-
-    selectionButton.style.border =
-        '1px solid rgba(139,92,246,0.30)';
-
-    selectionButton.style.color =
-        '#8b5cf6';
-
-    selectionButton.style.boxShadow =
-        '0 0 10px rgba(139,92,246,0.18)';
-
-    selectionButton.style.backdropFilter =
-        'blur(8px)';
-
-    selectionButton.style.cursor =
-        'pointer';
-
-    selectionButton.style.fontFamily =
-        'sans-serif';
-
-    const selectionIcon = `
-        <svg width="18" height="18" viewBox="0 0 24 24"
-             fill="currentColor" aria-hidden="true">
-            <path d="M4 2L18 14L11 15L14 22L11 23L8 16L4 18V2Z"/>
-        </svg>
-    `;
-
-    selectionButton.addEventListener(
-        'click',
-        (event) => {
-
-            event.stopPropagation();
-
-            selectionMode =
-                !selectionMode;
-
-            if (selectionMode) {
-
-                selectionButton.style.background =
-                    'rgba(139,92,246,0.4)';
-
-                selectionButton.style.border =
-                    '1px solid rgba(139,92,246,0.8)';
-
-                selectionButton.style.color =
-                    'white';
-
-                selectionButton.style.boxShadow =
-                    '0 0 24px rgba(139,92,246,0.65)';
-
-            }
-            else {
-
-                selectionButton.style.background =
-                    'rgba(139,92,246,0.12)';
-
-                selectionButton.style.border =
-                    '1px solid rgba(139,92,246,0.30)';
-
-                selectionButton.style.color =
-                    '#8b5cf6';
-
-                selectionButton.style.boxShadow =
-                    '0 0 10px rgba(139,92,246,0.18)';
-
-            }
-
-            selectionButton.innerHTML = selectionIcon;
-        }
-    );
-
-    selectionButton.innerHTML = selectionIcon;
-
-    document.body.appendChild(
-        selectionButton
-    );
-
-    selectionButton.addEventListener(
-        'mouseenter',
-        () => {
-
-            selectionButton.innerHTML = `
-                ${selectionIcon}
-                <span style="margin-left:8px">
-                    ${selectionMode ? 'ON' : 'OFF'}
-                </span>
-            `;
-
-            selectionButton.style.width =
-                '70px';
-
-        }
-    );
-
-    selectionButton.addEventListener(
-        'mouseleave',
-        () => {
-
-            selectionButton.innerHTML = selectionIcon;
-            selectionButton.style.width =
-                '40px';
-
-        }
-    );
-
-    button.addEventListener(
-        'mouseenter',
-        () => {
-
-            button.innerHTML = `
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-    <circle
-        cx="11"
-        cy="11"
-        r="7"
-        stroke="currentColor"
-        stroke-width="2"
-    />
-    <path
-        d="M20 20L16.5 16.5"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-    />
-</svg>
-<span style="margin-left:8px">
-    Search Assistant
-</span>
-`;
-
-            button.style.width =
-                '170px';
-
-            button.style.background =
-                'rgba(139,92,246,0.92)';
-
-            button.style.color =
-                'white';
-
-        }
-    );
-
-    button.addEventListener(
-        'mouseleave',
-        () => {
-
-            button.innerHTML = `
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-    <circle
-        cx="11"
-        cy="11"
-        r="7"
-        stroke="currentColor"
-        stroke-width="2"
-    />
-    <path
-        d="M20 20L16.5 16.5"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-    />
-</svg>
-`;
-
-            button.style.width =
-                '40px';
-
-            button.style.background =
-                'rgba(139,92,246,0.12)';
-
-            button.style.border =
-                '1px solid rgba(139,92,246,0.30)';
-
-            button.style.color =
-                '#8b5cf6';
-
-        }
-    );
 
 }
 
@@ -3146,6 +2351,24 @@ function addDocsenseResponseStyles() {
     style.id = 'docsense-response-styles';
 
     style.textContent = `
+        .docsense-heading-button,
+        .docsense-code-explain-button {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transition: opacity 0.18s ease !important;
+        }
+
+        h1:hover > .docsense-heading-button,
+        h2:hover > .docsense-heading-button,
+        h3:hover > .docsense-heading-button,
+        h4:hover > .docsense-heading-button,
+        h5:hover > .docsense-heading-button,
+        h6:hover > .docsense-heading-button,
+        .docsense-code-wrapper:hover > .docsense-code-explain-button {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
         .docsense-response,
         .docsense-custom-response {
             font-family: -apple-system, BlinkMacSystemFont,
@@ -3315,8 +2538,6 @@ function applyCheatMode() {
 
     style.textContent = cheatModeEnabled ? `
         .docsense-heading-button,
-        .docsense-floating-search,
-        .docsense-selection-toggle,
         .docsense-selection-actions,
         .docsense-code-wrapper .docsense-code-explain-button {
             display: none !important;
@@ -3520,20 +2741,58 @@ function initializeDocsense() {
 
     addDocsenseResponseStyles();
 
-    const extractedData = extractPageData();
-
-    window.docsenseData = extractedData;
-
-    if (extractedData) {
-
-        injectHeadingButtons(extractedData.sections);
-
-        injectCodeButtons(extractedData.codeBlocks);
-
-    }
+    refreshPageContent();
 
     initializeSelectionMode();
 
+    initializeDynamicPageContent();
+}
+
+function refreshPageContent() {
+    const extractedData = extractPageData();
+    if (!extractedData) return;
+
+    window.docsenseData = extractedData;
+    injectHeadingButtons(extractedData.sections);
+    injectCodeButtons(extractedData.codeBlocks);
+}
+
+function containsInjectableContent(node) {
+    if (!(node instanceof Element)) return false;
+    if (node.matches('.docsense-code-wrapper, .docsense-heading-button')) {
+        return false;
+    }
+
+    const selector = 'h1, h2, h3, h4, h5, h6, pre';
+    return node.matches(selector) || Boolean(node.querySelector(selector));
+}
+
+function initializeDynamicPageContent() {
+    let refreshTimeout;
+    const observer = new MutationObserver((mutations) => {
+        const hasContentChanges = mutations.some((mutation) => {
+            if (mutation.type === 'characterData') {
+                return Boolean(
+                    mutation.target.parentElement?.closest(
+                        'h1, h2, h3, h4, h5, h6'
+                    )
+                );
+            }
+
+            return [...mutation.addedNodes].some(containsInjectableContent);
+        });
+
+        if (!hasContentChanges) return;
+
+        clearTimeout(refreshTimeout);
+        refreshTimeout = setTimeout(refreshPageContent, 180);
+    });
+
+    observer.observe(document.documentElement, {
+        childList: true,
+        characterData: true,
+        subtree: true
+    });
 }
 
 initializeDocsense();

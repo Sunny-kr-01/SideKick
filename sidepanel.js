@@ -185,6 +185,9 @@ function buildPagePrompt(question, history = []) {
             `Heading: ${section.heading}\n${section.content}`
         ).join('\n\n')
         : 'No relevant page sections were found for this request.';
+    const pageText = pageContext.text?.trim()
+        ? pageContext.text
+        : 'No visible page text was extracted.';
     const selectionContext = pageContext.selection?.url === pageContext.url &&
         pageContext.selection.text
         ? `\n\nRecently captured text:\n${pageContext.selection.text}`
@@ -202,14 +205,17 @@ ${pageContext.title || 'Untitled page'}
 URL: ${pageContext.url || 'Unknown'}
 
 Relevant page sections:
-${sectionContext}${selectionContext}${previousConversation}
+${sectionContext}
+
+Extracted visible page text:
+${pageText}${selectionContext}${previousConversation}
 
 User request:
 ${question}
 
 Instructions:
 - Decide whether the user is asking for page-specific information or a general explanation.
-- For page-specific requests, rely on supplied relevant sections and captured text. If they do not contain the answer, say that clearly instead of guessing.
+- For page-specific requests, use the relevant sections, extracted visible page text, and captured text. If they do not contain the answer, say that clearly instead of guessing.
 - For page-specific answers, name relevant headings and include short supporting excerpts when useful.
 - For general questions, answer normally using your knowledge; use the page only when it adds relevant context and distinguish page facts from general knowledge.
 - Maintain context for follow-up questions.

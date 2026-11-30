@@ -1,5 +1,31 @@
 importScripts('./ai.js');
 
+chrome.storage.session.setAccessLevel(
+    { accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' },
+    () => {
+        if (chrome.runtime.lastError) {
+            console.error(
+                '[Sidekick] Could not enable content-script access to session settings:',
+                chrome.runtime.lastError.message
+            );
+        }
+    }
+);
+
+chrome.tabs.onActivated.addListener(() => {
+    chrome.storage.session.set(
+        { docsenseCheatModeEnabled: false },
+        () => {
+            if (chrome.runtime.lastError) {
+                console.error(
+                    '[Sidekick] Could not disable Cheat Mode after tab switch:',
+                    chrome.runtime.lastError.message
+                );
+            }
+        }
+    );
+});
+
 chrome.sidePanel.setPanelBehavior({
     openPanelOnActionClick: false
 }).catch((error) => {

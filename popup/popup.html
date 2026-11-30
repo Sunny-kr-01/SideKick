@@ -212,6 +212,7 @@
     .nav-button[aria-current="page"] .nav-icon { background: #454967; color: #fff; }
     .nav-button[aria-pressed="true"] .nav-icon { background: #595fae; color: #fff; }
     .nav-button svg { width: 21px; height: 21px; }
+    .nav-button .cheat-mode-icon { width: 24px; height: 24px; object-fit: contain; }
   </style>
 </head>
 <body>
@@ -295,7 +296,7 @@
       <span>Ask AI</span>
     </button>
     <button class="nav-button" id="cheatModeToggle" type="button" aria-pressed="false" title="Toggle Cheat Mode">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10l2 3v10l-2 3H7l-2-3V7l2-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10h.01M15 10h.01M9 15h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <span class="nav-icon"><img class="cheat-mode-icon" src="../images/Incognito.png" alt=""></span>
       <span>Cheat Mode</span>
     </button>
   </nav>

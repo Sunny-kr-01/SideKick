@@ -101,9 +101,9 @@ function setSettingsTab(name) {
     settingsPanels[1].hidden = !profileSelected;
 }
 
-function readStorage(keys) {
+function readStorage(keys, storage = chrome.storage.local) {
     return new Promise((resolve, reject) => {
-        chrome.storage.local.get(keys, (result) => {
+        storage.get(keys, (result) => {
             if (chrome.runtime.lastError) {
                 reject(new Error(chrome.runtime.lastError.message));
                 return;
@@ -114,9 +114,9 @@ function readStorage(keys) {
     });
 }
 
-function writeStorage(values) {
+function writeStorage(values, storage = chrome.storage.local) {
     return new Promise((resolve, reject) => {
-        chrome.storage.local.set(values, () => {
+        storage.set(values, () => {
             if (chrome.runtime.lastError) {
                 reject(new Error(chrome.runtime.lastError.message));
                 return;
@@ -197,6 +197,27 @@ function selectProvider(provider) {
     customModelField.hidden = hasModel;
 }
 
+async function selectProviderWithSavedKey(provider) {
+    const config = providers[provider];
+    if (!config) return;
+
+    selectProvider(provider);
+
+    const apiKeySetting = getProviderSettingKey(provider, 'ApiKey');
+    const settingsStatus = document.getElementById('settingsStatus');
+    try {
+        const settings = await readStorage([apiKeySetting]);
+        if (typeof settings[apiKeySetting] !== 'string' || !settings[apiKeySetting].trim()) {
+            return;
+        }
+
+        await writeStorage({ aiProvider: provider });
+        showStatus(`${config.name} selected.`, false, settingsStatus);
+    } catch (error) {
+        showStatus(`Could not select ${config.name}: ${error.message}`, true, settingsStatus);
+    }
+}
+
 document.getElementById('headerSettings').addEventListener('click', () => {
     showView(document.getElementById('settingsView').hidden ? 'settings' : null);
 });
@@ -215,7 +236,9 @@ document.getElementById('openAskAi').addEventListener('click', () => {
 settingsTabs[0].addEventListener('click', () => setSettingsTab('general'));
 settingsTabs[1].addEventListener('click', () => setSettingsTab('profile'));
 providerButtons.forEach((button) => {
-    button.addEventListener('click', () => selectProvider(button.dataset.provider));
+    button.addEventListener('click', () => {
+        selectProviderWithSavedKey(button.dataset.provider);
+    });
 });
 
 selectToggle.addEventListener('click', async () => {
@@ -281,7 +304,10 @@ cheatModeToggle.addEventListener('click', async () => {
     const enabled = cheatModeToggle.getAttribute('aria-pressed') !== 'true';
     cheatModeToggle.disabled = true;
     try {
-        await writeStorage({ docsenseCheatModeEnabled: enabled });
+        await writeStorage(
+            { docsenseCheatModeEnabled: enabled },
+            chrome.storage.session
+        );
         setCheatModeButton(enabled);
         showStatus(enabled ? 'Cheat Mode enabled.' : 'Cheat Mode disabled.');
     } catch (error) {
@@ -293,7 +319,7 @@ cheatModeToggle.addEventListener('click', async () => {
 
 async function initializePopup() {
     try {
-        const [tabs, settings] = await Promise.all([
+        const [tabs, settings, sessionSettings] = await Promise.all([
             new Promise((resolve, reject) => {
                 chrome.tabs.query({ active: true, currentWindow: true }, (result) => {
                     if (chrome.runtime.lastError) {
@@ -314,14 +340,14 @@ async function initializePopup() {
                 'anthropicApiKey',
                 'anthropicModel',
                 'sidekickCustomInstructions',
-                'sidekickSelectionModeEnabled',
-                'docsenseCheatModeEnabled'
-            ])
+                'sidekickSelectionModeEnabled'
+            ]),
+            readStorage(['docsenseCheatModeEnabled'], chrome.storage.session)
         ]);
 
         activeTab = tabs[0];
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
-        setCheatModeButton(settings.docsenseCheatModeEnabled === true);
+        setCheatModeButton(sessionSettings.docsenseCheatModeEnabled === true);
         customInstructions.value = settings.sidekickCustomInstructions || '';
         Object.keys(providers).forEach((provider) => {
             providerDrafts[provider] = {
@@ -343,14 +369,17 @@ async function initializePopup() {
 }
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'session') {
+        if (changes.docsenseCheatModeEnabled) {
+            setCheatModeButton(changes.docsenseCheatModeEnabled.newValue === true);
+        }
+        return;
+    }
+
     if (areaName !== 'local') return;
 
     if (changes.sidekickSelectionModeEnabled) {
         setSelectionButton(changes.sidekickSelectionModeEnabled.newValue === true);
-    }
-
-    if (changes.docsenseCheatModeEnabled) {
-        setCheatModeButton(changes.docsenseCheatModeEnabled.newValue === true);
     }
 });
 

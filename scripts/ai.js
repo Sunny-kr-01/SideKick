@@ -78,7 +78,7 @@ async function askAI(prompt, apiKey, model, provider) {
     }
 }
 
-async function streamAI(prompt, apiKey, model, provider, onText, signal) {
+async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCount = 0) {
     let url;
     let headers = { 'Content-Type': 'application/json' };
     let body;
@@ -143,7 +143,7 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal) {
                     retryMessage.includes('unavailable')
             );
 
-            if (shouldRetryGemini && !signal?.aborted) {
+            if (shouldRetryGemini && retryCount < 1 && !signal?.aborted) {
                 await new Promise((resolve) => {
                     const onAbort = () => {
                         clearTimeout(timeout);
@@ -162,7 +162,8 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal) {
                         model,
                         provider,
                         onText,
-                        signal
+                        signal,
+                        retryCount + 1
                     );
                 }
                 return {};
