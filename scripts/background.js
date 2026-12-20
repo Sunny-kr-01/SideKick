@@ -146,7 +146,7 @@ chrome.runtime.onConnect.addListener((port) => {
                         ? settings.sidekickCustomInstructions.trim().slice(0, 4000)
                         : '';
                 const prompt = customInstructions
-                    ? `${message.prompt}\n\nAdditional user response preferences:\n${customInstructions}`
+                    ? `${message.prompt}\n\n[USER_PREFERENCES]\nApply these personal preferences only where they do not override factual accuracy, safety, or the active task format:\n${customInstructions}`
                     : message.prompt;
 
                 try {
@@ -985,11 +985,11 @@ async function fetchAndroidPlayerTranscript(videoId, apiKey, preferredLanguage) 
 // Last-resort (explicit user ask only): briefly activate captions on YouTube's player
 // so BotGuard signs a real &pot= timedtext URL, capture it from PerformanceResourceTiming,
 // and immediately restore the user's previous caption state.
-async function triggerAndCapturePotTimedTextUrl(tabId, videoId, preferredLanguage) {
+async function triggerAndCapturePotTimedTextUrl(tabId, videoId, preferredLanguage, fallbackLanguageCode = '') {
     const results = await chrome.scripting.executeScript({
         target: { tabId },
         world: 'MAIN',
-        func: async ({ targetVideoId, prefLang }) => {
+        func: async ({ targetVideoId, prefLang, fallbackLang }) => {
             const player = document.querySelector('#movie_player');
             if (!player || typeof player.getOption !== 'function' || typeof player.setOption !== 'function') {
                 return { url: '', reason: 'no player api' };
@@ -1012,44 +1012,112 @@ async function triggerAndCapturePotTimedTextUrl(tabId, videoId, preferredLanguag
             const existing = readExistingPotUrl();
             if (existing) return { url: existing, reason: 'already-present' };
 
+            const readTrackList = () => {
+                try {
+                    const list = player.getOption('captions', 'tracklist');
+                    return Array.isArray(list) ? list : [];
+                } catch {
+                    return [];
+                }
+            };
+
+            const ccButton = document.querySelector('.ytp-subtitles-button');
+            const prevPressed = ccButton?.getAttribute('aria-pressed') === 'true';
             const prevTrack = (() => {
                 try { return player.getOption('captions', 'track'); } catch { return null; }
             })();
             const hadTrack = Boolean(prevTrack && prevTrack.languageCode);
+            let toggledViaButtonOrApi = false;
+
+            const pickLanguage = (trackList) => {
+                const lowerPref = (prefLang || '').toLowerCase();
+                const lowerFallback = (fallbackLang || '').toLowerCase();
+                const chosen =
+                    (lowerPref && trackList.find(t => (t.languageCode || '').toLowerCase().startsWith(lowerPref))) ||
+                    (lowerFallback && trackList.find(t => (t.languageCode || '').toLowerCase() === lowerFallback)) ||
+                    trackList.find(t => (t.languageCode || '').toLowerCase().startsWith('en')) ||
+                    trackList[0];
+                return chosen?.languageCode || fallbackLang || '';
+            };
+
+            const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
             try {
                 if (typeof player.loadModule === 'function') {
                     player.loadModule('captions');
                 }
-                const trackList = (() => {
-                    try { return player.getOption('captions', 'tracklist') || []; } catch { return []; }
-                })();
-                const chosen = trackList.find(t => (t.languageCode || '').toLowerCase().startsWith(prefLang)) ||
-                    trackList.find(t => (t.languageCode || '').toLowerCase().startsWith('en')) ||
-                    trackList[0];
 
-                if (!chosen) return { url: '', reason: 'no tracklist' };
+                // Wait briefly for the captions module to initialize on first use (when CC has never been turned on).
+                let trackList = readTrackList();
+                if (!trackList.length) {
+                    const moduleDeadline = Date.now() + 1500;
+                    while (!trackList.length && Date.now() < moduleDeadline) {
+                        await sleep(100);
+                        trackList = readTrackList();
+                    }
+                }
 
-                player.setOption('captions', 'track', { languageCode: chosen.languageCode });
-                player.setOption('captions', 'reload', true);
+                const langCode = pickLanguage(trackList);
+                if (langCode) {
+                    try {
+                        player.setOption('captions', 'track', { languageCode: langCode });
+                        player.setOption('captions', 'reload', true);
+                    } catch {}
+                }
 
-                // Poll resource entries briefly (up to 1.8s) for YouTube's signed timedtext request.
-                const deadline = Date.now() + 1800;
-                while (Date.now() < deadline) {
-                    await new Promise(resolve => setTimeout(resolve, 150));
+                // Poll resource entries for a BotGuard-signed /api/timedtext?...&pot=... URL.
+                const firstDeadline = Date.now() + 1200;
+                while (Date.now() < firstDeadline) {
+                    await sleep(120);
                     const found = readExistingPotUrl();
                     if (found) return { url: found, reason: 'captured' };
                 }
-                return { url: '', reason: 'timeout waiting for signed timedtext' };
+
+                // If setOption alone did not trigger a signed timedtext fetch on a fresh player,
+                // briefly toggle captions via player API or the CC button so YouTube loads & signs the track.
+                if (!prevPressed) {
+                    if (ccButton && ccButton.getAttribute('aria-pressed') === 'false') {
+                        ccButton.click();
+                        toggledViaButtonOrApi = true;
+                    } else if (typeof player.toggleSubtitles === 'function') {
+                        try {
+                            player.toggleSubtitles();
+                            toggledViaButtonOrApi = true;
+                        } catch {}
+                    }
+                }
+
+                const secondDeadline = Date.now() + 2000;
+                while (Date.now() < secondDeadline) {
+                    await sleep(150);
+                    const found = readExistingPotUrl();
+                    if (found) return { url: found, reason: 'captured-after-toggle' };
+                }
+
+                return {
+                    url: '',
+                    reason: trackList.length ? 'timeout waiting for signed timedtext' : 'no tracklist after wait'
+                };
             } catch (err) {
                 return { url: '', reason: err?.message || 'player trigger failed' };
             } finally {
+                // Always restore the user's previous caption state.
+                try {
+                    if (toggledViaButtonOrApi && !prevPressed) {
+                        const btnNow = document.querySelector('.ytp-subtitles-button');
+                        if (btnNow && btnNow.getAttribute('aria-pressed') === 'true') {
+                            btnNow.click();
+                        } else if (typeof player.toggleSubtitles === 'function') {
+                            player.toggleSubtitles();
+                        }
+                    }
+                } catch {}
                 try {
                     player.setOption('captions', 'track', hadTrack ? prevTrack : {});
                 } catch {}
             }
         },
-        args: [{ targetVideoId: videoId, prefLang: preferredLanguage || 'en' }]
+        args: [{ targetVideoId: videoId, prefLang: preferredLanguage || 'en', fallbackLang: fallbackLanguageCode || '' }]
     });
 
     return results[0]?.result || { url: '', reason: 'no result' };
@@ -1215,7 +1283,8 @@ async function resolveYouTubeTranscript({ tabId, pageUrl, videoId: explicitVideo
         // Layer 5: Explicit user ask only — briefly trigger captions so BotGuard signs a real &pot= URL,
         // grab it, immediately restore the user's caption state, and fetch.
         if (allowPlayerTrigger && Number.isInteger(tabId) && pageInfo?.hasCaptionTracks) {
-            const triggerResult = await triggerAndCapturePotTimedTextUrl(tabId, videoId, preferredLang);
+            const fallbackLang = scoreAndFilterCaptionTracks(pageInfo.tracks || [], videoId, preferredLang)[0]?.languageCode || '';
+            const triggerResult = await triggerAndCapturePotTimedTextUrl(tabId, videoId, preferredLang, fallbackLang);
             if (triggerResult.url) {
                 const pageRes = await fetchTimedTextInPage(tabId, triggerResult.url);
                 if (pageRes?.ok && pageRes.body && !looksLikeHtml(pageRes.body)) {
@@ -1229,7 +1298,7 @@ async function resolveYouTubeTranscript({ tabId, pageUrl, videoId: explicitVideo
                             segments,
                             source: 'player-pot-captured'
                         });
-                        console.info(`[Sidekick] YouTube transcript retrieved via Layer 5 POT capture (${segments.length} cues).`);
+                        console.info(`[Sidekick] YouTube transcript retrieved via Layer 5 POT capture (${segments.length} cues, ${triggerResult.reason}).`);
                         await writeCachedYouTubeTranscript(videoId, transcript);
                         return { transcript, error: null };
                     }
@@ -1243,6 +1312,7 @@ async function resolveYouTubeTranscript({ tabId, pageUrl, videoId: explicitVideo
         const reason = diagnostics.length
             ? `No transcript cues retrieved (${diagnostics.join('; ')}).`
             : 'This video does not expose accessible captions or transcripts.';
+        console.warn(`[Sidekick] YouTube transcript unavailable for ${videoId}: ${reason}`);
         await writeCachedYouTubeTranscript(videoId, { unavailable: true, reason });
         return { transcript: null, error: reason };
     })().finally(() => {
@@ -1831,6 +1901,34 @@ async function collectAllFramesLiveContext(tabId) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === 'REINJECT_CONTENT_SCRIPTS') {
+        const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
+        if (!isExtensionSender) {
+            sendResponse({ ok: false, error: 'Not allowed.' });
+            return false;
+        }
+        const tabId = message.tabId;
+        if (!Number.isInteger(tabId)) {
+            sendResponse({ ok: false, error: 'Invalid tab ID.' });
+            return false;
+        }
+        chrome.tabs.get(tabId, (tab) => {
+            if (chrome.runtime.lastError || !tab?.url || !/^https?:/i.test(tab.url)) {
+                sendResponse({ ok: false, error: 'Tab cannot accept content scripts.' });
+                return;
+            }
+            const files = chrome.runtime.getManifest().content_scripts?.[0]?.js || [];
+            if (!files.length) {
+                sendResponse({ ok: false, error: 'No content scripts configured.' });
+                return;
+            }
+            chrome.scripting.executeScript({ target: { tabId }, files })
+                .then(() => sendResponse({ ok: true }))
+                .catch((error) => sendResponse({ ok: false, error: error?.message || 'Re-injection failed.' }));
+        });
+        return true;
+    }
+
     if (message?.type === 'CAPTURE_VISIBLE_SCREEN') {
         // Security: only accept requests from trusted extension pages (never content scripts).
         const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
@@ -2073,7 +2171,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     ? settings.sidekickCustomInstructions.trim().slice(0, 4000)
                     : '';
             const prompt = customInstructions
-                ? `${message.prompt}\n\nAdditional user response preferences:\n${customInstructions}`
+                ? `${message.prompt}\n\n[USER_PREFERENCES]\nApply these personal preferences only where they do not override factual accuracy, safety, or the active task format:\n${customInstructions}`
                 : message.prompt;
 
             try {

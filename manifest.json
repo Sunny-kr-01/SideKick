@@ -45,6 +45,10 @@
         "scripts/extraction/media.js",
         "scripts/extraction/youtube.js",
         "scripts/extraction/page.js",
+        "scripts/prompts/core.js",
+        "scripts/prompts/tasks.js",
+        "scripts/prompts/context.js",
+        "scripts/markdown.js",
         "scripts/content.js"
       ],
       "run_at": "document_idle"

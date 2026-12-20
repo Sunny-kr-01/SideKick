@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sidekick</title>
+  <link rel="stylesheet" href="libs/katex/katex.min.css">
   <style>
     :root {
       color-scheme: dark;
@@ -117,6 +118,21 @@
     .chat-message.assistant th, .chat-message.assistant td { padding: 5px 8px; border: 1px solid #454752; text-align: left; }
     .chat-message.assistant th { background: #343642; }
     .chat-message.assistant a { color: #a9adff; text-decoration: underline; }
+    .chat-message.assistant .katex-display {
+      margin: 10px 0;
+      padding: 6px 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .chat-message.assistant .katex { font-size: 1.05em; }
+    .chat-message.assistant .sidekick-math-display {
+      margin: 10px 0;
+      padding: 8px 10px;
+      overflow-x: auto;
+      border-radius: 6px;
+      background: #1d1f26;
+      font-family: Consolas, "Courier New", monospace;
+    }
     .jump-button {
       display: block;
       width: 100%;
@@ -180,6 +196,12 @@
 
   <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
   <script src="libs/marked.min.js"></script>
+  <script src="libs/katex/katex.min.js"></script>
+  <script src="libs/katex/contrib/auto-render.min.js"></script>
+  <script src="scripts/prompts/core.js"></script>
+  <script src="scripts/prompts/tasks.js"></script>
+  <script src="scripts/prompts/context.js"></script>
+  <script src="scripts/markdown.js"></script>
   <script src="libs/pdfjs/pdf.min.js"></script>
   <script src="sidepanel.js"></script>
 </body>

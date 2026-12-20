@@ -1056,38 +1056,12 @@ function openCustomPromptDialog(x, y, contextTitle, contextContent) {
         askButton.innerText = 'Thinking...';
         responseElement.innerText = 'Thinking...';
 
-        const prompt = `
-You are Sidekick, a helpful programming and learning assistant.
-
-Current page URL:
-${window.location.href}
-
-Context title:
-${contextTitle}
-
-Relevant page content:
-${contextContent}
-
-User's custom instruction:
-${instruction}
-
-Follow the user's instruction directly. Start with the answer, not a greeting,
-introduction, or announcement about being an AI assistant.
-
-Avoid generic openings such as "Hello!", "Hi!", or "I am Sidekick".
-Do not repeat the user's question unnecessarily.
-
-Use clear, readable Markdown with appropriate headings, lists, code blocks,
-and tables when useful.
-
-If a brief contextual note or limitation is genuinely useful, include it
-at the end. Do not add unnecessary closing remarks or invitations for
-further questions.
-
-If the user asks about a related topic outside the supplied context,
-you may use general knowledge and clearly distinguish it from page content.
-Never claim that information appears on the page if it does not.
-`;
+        const prompt = window.SidekickPrompts.buildCustomAskPrompt({
+            url: window.location.href,
+            contextTitle,
+            contextContent,
+            instruction
+        });
 
         try {
 
@@ -1130,81 +1104,12 @@ function escapeCustomHTML(value) {
 }
 
 function renderSafeMarkdown(markdown) {
-    const parsedHTML = marked.parse(String(markdown ?? ''));
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(parsedHTML, 'text/html');
-
-    const allowedTags = new Set([
-        'P', 'BR', 'HR',
-        'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
-        'STRONG', 'B', 'EM', 'I', 'DEL',
-        'UL', 'OL', 'LI',
-        'BLOCKQUOTE', 'PRE', 'CODE',
-        'A', 'TABLE', 'THEAD', 'TBODY',
-        'TR', 'TH', 'TD',
-        'DIV', 'SPAN'
-    ]);
-
-    const allowedAttributes = new Set([
-        'href', 'title', 'class'
-    ]);
-
-    function cleanNode(node) {
-        for (const child of [...node.childNodes]) {
-            if (child.nodeType === Node.COMMENT_NODE) {
-                child.remove();
-                continue;
-            }
-
-            if (child.nodeType !== Node.ELEMENT_NODE) {
-                continue;
-            }
-
-            if (!allowedTags.has(child.tagName)) {
-                if ([
-                    'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT',
-                    'EMBED', 'FORM', 'SVG',
-                    'VIDEO', 'AUDIO'
-                ].includes(child.tagName)) {
-                    child.remove();
-                } else {
-                    cleanNode(child);
-                    child.replaceWith(...child.childNodes);
-                }
-                continue;
-            }
-
-            for (const attr of [...child.attributes]) {
-                const name = attr.name.toLowerCase();
-
-                if (!allowedAttributes.has(name)) {
-                    child.removeAttribute(attr.name);
-                    continue;
-                }
-
-                if (name === 'href') {
-                    try {
-                        const url = new URL(
-                            attr.value,
-                            window.location.href
-                        );
-
-                        if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) {
-                            child.removeAttribute('href');
-                        }
-                    } catch {
-                        child.removeAttribute('href');
-                    }
-                }
-            }
-
-            cleanNode(child);
-        }
+    if (window.SidekickMarkdown?.renderSafeMarkdown) {
+        return window.SidekickMarkdown.renderSafeMarkdown(markdown);
     }
-
-    cleanNode(doc.body);
-
-    return doc.body.innerHTML;
+    const element = document.createElement('div');
+    element.textContent = String(markdown ?? '');
+    return element.innerHTML;
 }
 
 let katexStylesheetPromise;
@@ -1254,22 +1159,6 @@ function loadKaTeX() {
 async function renderDocsenseMath(element) {
     try {
         await loadKaTeX();
-
-        if (!element.isConnected) return;
-
-        renderMathInElement(element, {
-            delimiters: [
-                { left: '$$', right: '$$', display: true },
-                { left: '\\[', right: '\\]', display: true },
-                { left: '\\(', right: '\\)', display: false },
-                { left: '$', right: '$', display: false }
-            ],
-            throwOnError: false,
-            ignoredTags: [
-                'script', 'noscript', 'style',
-                'textarea', 'pre', 'code'
-            ]
-        });
     } catch (error) {
         console.error('[Sidekick] KaTeX loading error:', error);
     }
@@ -1284,12 +1173,16 @@ async function displayDocsenseResponse(element, response) {
         renderState.scheduled = false;
     }
 
-    element.innerHTML = renderSafeMarkdown(String(response ?? ''));
     await renderDocsenseMath(element);
+    if (!element.isConnected) return;
+    element.innerHTML = renderSafeMarkdown(String(response ?? ''));
 }
 
 function renderStreamingResponse(element, markdown) {
     if (!element.isConnected) return;
+
+    // Load KaTeX stylesheet lazily once so streamed math renders cleanly in real time.
+    loadKaTeX().catch(() => {});
 
     let renderState = streamingRenderState.get(element);
     if (!renderState) {
@@ -1316,136 +1209,25 @@ function renderStreamingResponse(element, markdown) {
 }
 
 function buildHeadingPrompt(title, content) {
-
-    return `
-You are Sidekick, an expert AI browser assistant.
-
-Current Page URL:
-${window.location.href}
-
-Section Title:
-${title}
-
-Content under this heading:
-${content}
-
-Response Format:
-
-IMPORTANT OPENING RULES:
-- Start immediately with the explanation of the topic.
-- Never begin with a greeting such as "Hello" or "Hi".
-- Never introduce yourself as Sidekick.
-- Never announce that you are about to explain or summarize the section.
-- Do not write phrases like "Here is the overview" or "Let's explore".
-- The first sentence must contain useful information about the topic.
-
-Give a very short overview in 1-2 sentences describing what this section is about.
-
-Then provide:
-
-## Full Explanation
-
-Requirements:
-- Explain in beginner-friendly language.
-- Focus on understanding rather than summarizing.
-- Keep the explanation concise.
-- Use headings and bullet points where useful.
-- Explain only the most important concepts.
-- Avoid long paragraphs.
-- Avoid giant walls of text.
-- Avoid unnecessary theory.
-- Do not repeat information.
-- Optimize for quick reading inside a popup.
-- The entire response should usually fit within 200-300 words.
-`;
-
+    return window.SidekickPrompts.buildHeadingPrompt({
+        url: window.location.href,
+        title,
+        content
+    });
 }
 
 function buildCodePrompt(code) {
-
-    return `
-You are Sidekick, an expert programming mentor.
-
-Current Page URL:
-${window.location.href}
-
-Code:
-${code}
-
-Response Format:
-
-IMPORTANT OPENING RULES:
-- Start directly by explaining what the code does.
-- Never greet the user or introduce yourself as Sidekick.
-- Do not announce that you are about to explain the code.
-- Avoid generic openings such as "Hello", "Here is the explanation",
-  or "Let's break this down".
-- The first sentence must explain the code's purpose.
-
-Start with a very short explanation in 1-2 sentences describing what the code does.
-
-Then provide:
-
-## Full Explanation
-
-Requirements:
-- Break the code into logical parts.
-- Give each part a short title.
-- Explain what each part does.
-- Explain why each part exists.
-- Follow the execution flow of the code.
-- Group related lines together.
-- Explain important concepts only when they become relevant.
-- Do NOT explain every line individually.
-- Do NOT explain obvious statements unless they are important.
-- Do NOT write a theory-heavy essay.
-- Focus on helping the reader understand the actual code.
-
-Readability Requirements:
-- Use markdown headings.
-- Use bold text for important concepts.
-- Use bullet points.
-- Keep bullet points short.
-- Keep paragraphs short.
-- Avoid large walls of text.
-- Prioritize readability over completeness.
-- Explain the most important ideas first.
-- Avoid more than 5 bullet points in a section.
-
-The full explanation should usually fit within 250-350 words.
-`;
-
+    return window.SidekickPrompts.buildCodePrompt({
+        url: window.location.href,
+        code
+    });
 }
 
 function buildSelectionPrompt(text) {
-
-    return `
-You are Sidekick, an expert learning and webpage assistant.
-
-Current Page URL:
-${window.location.href}
-
-${text}
-
-IMPORTANT CONTEXT RULES:
-- Use both the selected text and its surrounding context.
-- Treat the surrounding context as additional information needed to understand the selection.
-- Preserve all mathematical expressions, values, variables and symbols exactly as provided.
-- Never invent missing coordinates, values, equations or conditions.
-- If the supplied content is incomplete, clearly mention what information is missing.
-- Do not guess or reconstruct the original question.
-
-RESPONSE FORMAT:
-- Begin directly with the explanation.
-- Do not greet the user or introduce yourself.
-- Use clear Markdown headings and bullet points.
-- Explain concepts in beginner-friendly language.
-- Use properly formatted LaTeX for mathematical expressions.
-- Use inline math with \\( ... \\).
-- Use display math with \\[ ... \\].
-- Keep the explanation concise and readable.
-`;
-
+    return window.SidekickPrompts.buildSelectionPrompt({
+        url: window.location.href,
+        text
+    });
 }
 
 function askAI(prompt, onChunk) {
@@ -1903,14 +1685,113 @@ function injectCodeButtons(codeBlocks) {
 
 }
 
-function getSelectionContext(selection) {
-    if (!selection || !selection.rangeCount) {
+function extractRichTextFromNode(root) {
+    if (!root) return '';
+    const clone = root.cloneNode(true);
+    const wrap = document.createElement('div');
+    wrap.appendChild(clone);
+
+    wrap.querySelectorAll('.katex-display, .katex').forEach((node) => {
+        const isDisplay = node.classList.contains('katex-display');
+        const annotation = node.querySelector('annotation[encoding="application/x-tex"]');
+        const tex = annotation?.textContent?.trim();
+        if (tex) {
+            node.replaceWith(document.createTextNode(isDisplay ? ' $$' + tex + '$$ ' : ' $' + tex + '$ '));
+        }
+    });
+
+    wrap.querySelectorAll('mjx-container').forEach((node) => {
+        const isDisplay = node.getAttribute('display') === 'true';
+        const tex = node.getAttribute('data-tex') ||
+            node.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim() ||
+            node.getAttribute('aria-label')?.trim();
+        if (tex) {
+            node.replaceWith(document.createTextNode(isDisplay ? ' $$' + tex + '$$ ' : ' $' + tex + '$ '));
+        }
+    });
+
+    wrap.querySelectorAll('math').forEach((node) => {
+        const tex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
+        if (tex) {
+            const isDisplay = node.getAttribute('display') === 'block';
+            node.replaceWith(document.createTextNode(isDisplay ? ' $$' + tex + '$$ ' : ' $' + tex + '$ '));
+        }
+    });
+
+    wrap.querySelectorAll('sup').forEach((node) => {
+        const text = node.textContent?.trim();
+        if (text && text.length <= 24) {
+            node.replaceWith(document.createTextNode(`^{${text}}`));
+        }
+    });
+    wrap.querySelectorAll('sub').forEach((node) => {
+        const text = node.textContent?.trim();
+        if (text && text.length <= 24) {
+            node.replaceWith(document.createTextNode(`_{${text}}`));
+        }
+    });
+
+    wrap.querySelectorAll('img[alt]').forEach((img) => {
+        const alt = img.getAttribute('alt')?.trim();
+        if (alt) {
+            img.replaceWith(document.createTextNode(` ${alt} `));
+        }
+    });
+
+    wrap.querySelectorAll(
+        '.docsense-heading-button, .docsense-content-explain-button, ' +
+        '.docsense-code-explain-button, .docsense-selection-actions, ' +
+        '#docsense-answer-dot, #docsense-inline-answer'
+    ).forEach((el) => el.remove());
+
+    return (wrap.textContent || '')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+}
+
+function getActiveInputSelection() {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) {
         return '';
     }
+    if (active instanceof HTMLInputElement) {
+        const type = (active.type || 'text').toLowerCase();
+        if (['password', 'hidden', 'email', 'tel'].includes(type)) return '';
+    }
+    const start = active.selectionStart;
+    const end = active.selectionEnd;
+    if (typeof start !== 'number' || typeof end !== 'number' || start === end) {
+        return '';
+    }
+    return active.value.slice(start, end).trim();
+}
 
-    const selectedText = selection.toString().trim();
+function getSelectionContext(selection) {
+    let selectedText = '';
+
+    if (selection && selection.rangeCount > 0) {
+        const parts = [];
+        for (let i = 0; i < selection.rangeCount; i += 1) {
+            const range = selection.getRangeAt(i);
+            const rich = extractRichTextFromNode(range.cloneContents());
+            const plain = range.toString().trim();
+            const part = rich || plain;
+            if (part) parts.push(part);
+        }
+        selectedText = parts.join('\n').trim();
+    }
+
+    if (!selectedText) {
+        selectedText = getActiveInputSelection();
+    }
 
     if (!selectedText) return '';
+
+    if (!selection || !selection.rangeCount) {
+        return `Selected text:\n${selectedText}`;
+    }
 
     const range = selection.getRangeAt(0);
     let element = range.commonAncestorContainer;
@@ -1923,42 +1804,53 @@ function getSelectionContext(selection) {
         return selectedText;
     }
 
+    // If the user already selected a complete MCQ (e.g. has options A and B),
+    // do not append surrounding article text that might contain unrelated questions.
+    const looksLikeCompleteMcq = /(?:^|\s)(?:\(?[Aa][).:]\s)/.test(selectedText) &&
+        /(?:^|\s)(?:\(?[Bb][).:]\s)/.test(selectedText);
+    if (looksLikeCompleteMcq || selectedText.length >= 600) {
+        return `Selected text:\n${selectedText}`;
+    }
+
     const container = element.closest([
         '[role="listitem"]',
         '[role="group"]',
         '.question',
         '.quiz-question',
         '.question-container',
-        'article',
-        'section',
         'li',
-        'td'
+        'td',
+        'p'
     ].join(','));
 
     let contextElement = container || element;
 
     while (
         contextElement.parentElement &&
-        contextElement.innerText.length < 250 &&
-        contextElement.parentElement !== document.body
+        (contextElement.innerText || '').length < 250 &&
+        contextElement.parentElement !== document.body &&
+        !['ARTICLE', 'MAIN', 'SECTION'].includes(contextElement.parentElement.tagName)
     ) {
         contextElement = contextElement.parentElement;
     }
 
-    const surroundingText = contextElement.innerText
+    const richContext = extractRichTextFromNode(contextElement);
+    const surroundingText = (richContext || contextElement.innerText || '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
 
-    const maxLength = 6000;
+    const maxLength = 2000;
     const context = surroundingText.slice(0, maxLength);
 
-    return `
-Selected text:
+    if (!context || context === selectedText) {
+        return `Selected text:\n${selectedText}`;
+    }
+
+    return `Selected text:
 ${selectedText}
 
-Surrounding question and context:
-${context}
-`;
+Nearby context (use only if Selected text is incomplete):
+${context}`;
 }
 
 function initializeSelectionMode() {
@@ -2563,27 +2455,9 @@ document.addEventListener('mouseup', (event) => {
             }
         }, 0);
 
-        const prompt = `
-You are Sidekick, an accurate academic problem-solving assistant.
-
-Solve the question carefully and verify your answer before responding.
-
-Instructions:
-- For multiple-choice questions, identify the correct option.
-- For numerical questions, calculate and verify the final result.
-- Do not guess or assume missing information.
-- If the question is incomplete or ambiguous, say so.
-
-STRICT RESPONSE FORMAT:
-- Output ONLY the final answer.
-- For MCQs, provide the option letter and its corresponding answer.
-- For other questions, provide only the final value or result.
-- Do not include steps, calculations, explanations, introductions or conclusions.
-- Keep the response as short as possible.
-
-Question:
-${textToExplain}
-`;
+        const prompt = window.SidekickPrompts.buildCheatModePrompt({
+            text: textToExplain
+        });
 
         try {
             const response = await askAI(
