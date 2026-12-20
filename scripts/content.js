@@ -96,6 +96,29 @@
     let cheatModeEnabled = false;
 
     let capturedSelection = null;
+    let lastPrefetchedVideoId = '';
+    const cachedTranscriptsByVideoId = new Map();
+
+    function scheduleYouTubeTranscriptPrefetch() {
+        const yt = window.SidekickExtraction?.youtube;
+        if (!yt?.isYouTubePage()) return;
+        const videoId = yt.extractVideoId();
+        if (!videoId || videoId === lastPrefetchedVideoId) return;
+        lastPrefetchedVideoId = videoId;
+        yt.prefetchTranscript(videoId);
+    }
+
+    if (window.SidekickExtraction?.youtube?.isYouTubePage()) {
+        // Defer slightly so initial page scripts settle, never blocking UI.
+        setTimeout(scheduleYouTubeTranscriptPrefetch, 400);
+        document.addEventListener('yt-navigate-finish', () => {
+            lastPrefetchedVideoId = '';
+            setTimeout(scheduleYouTubeTranscriptPrefetch, 250);
+        });
+        window.addEventListener('popstate', () => {
+            setTimeout(scheduleYouTubeTranscriptPrefetch, 250);
+        });
+    }
 
     chrome.storage.session.get(['docsenseCheatModeEnabled'], (result) => {
         if (chrome.runtime.lastError) {
@@ -149,361 +172,79 @@
         }
     });
 
-function getArticleRoot() {
-
-    const possibleRoots = [
-
-        'article',
-
-        'main',
-
-        '[role="main"]',
-
-        '.main-content',
-
-        '.main-page-content',
-
-        '.content',
-
-        '.documentation',
-
-        '.markdown-body',
-
-        '.theme-doc-markdown',
-
-        '.theme-doc-content',
-
-        '#content',
-
-        '#main-content'
-
-    ];
-
-    for (const selector of possibleRoots) {
-
-        const element = document.querySelector(selector);
-
-        if (element) {
-            return element;
-        }
-
-    }
-
-
-
-    return document.body;
-
-}
-
-function extractSections(root) {
-
-    const sections = [];
-
-    const headings =
-        root.querySelectorAll(
-            'h1, h2, h3, h4, h5, h6'
-        );
-
-    headings.forEach((heading, index) => {
-
-        const sectionContent = [];
-
-        let currentElement =
-            heading.parentElement?.nextElementSibling ||
-            heading.nextElementSibling;
-
-        while (currentElement) {
-
-            const tag =
-                currentElement.tagName;
-
-            if (
-                ['H1', 'H2', 'H3', 'H4', 'H5', 'H6']
-                    .includes(tag)
-            ) {
-                break;
-            }
-
-            const nestedHeading =
-                currentElement.querySelector(
-                    'h1, h2, h3, h4, h5, h6'
-                );
-
-            if (nestedHeading) {
-                break;
-            }
-
-            const text =
-                currentElement.innerText.trim();
-
-            if (text) {
-                sectionContent.push(text);
-            }
-
-            currentElement =
-                currentElement.nextElementSibling;
-
-        }
-
-        sections.push({
-
-            id:
-                heading.id ||
-                heading.textContent
-                    .toLowerCase()
-                    .replace(/\s+/g, '-'),
-
-            heading:
-                heading.textContent.trim(),
-
-            level:
-                heading.tagName,
-
-            content:
-                sectionContent,
-
-            element:
-                heading
-
-        });
-
-    });
-
-    return sections;
-
-}
-
-function extractCodeBlocks(root) {
-
-    const codeBlocks = [];
-
-    const seen = new Set();
-
-
-
-    // =========================
-    // MDN SHADOW DOM BLOCKS
-    // =========================
-
-    const mdnExamples =
-        document.querySelectorAll(
-            'mdn-code-example'
-        );
-
-
-
-    mdnExamples.forEach((example, index) => {
-
-        let text = '';
-
-
-
-        // access shadow DOM
-        if (example.shadowRoot) {
-
-            const shadowElement =
-
-                example.shadowRoot.querySelector(
-                    '*'
-                );
-
-
-
-            if (shadowElement) {
-
-                text =
-                    shadowElement.innerText.trim();
-
-            }
-
-        }
-
-
-
-        if (!text) return;
-
-
-
-        if (seen.has(text)) return;
-
-        seen.add(text);
-
-
-
-        const lineCount =
-            text.split('\n').length;
-
-
-
-        const charCount =
-            text.length;
-
-
-
-        const isLargeEnough =
-
-            lineCount >= 2 ||
-
-            charCount >= 80;
-
-
-
-        if (!isLargeEnough) {
-
-            return;
-
-        }
-
-
-
-        codeBlocks.push({
-
-            id: `mdn-${index}`,
-
-            text: text,
-
-            lineCount: lineCount,
-
-            charCount: charCount,
-
-            element: example
-
-        });
-
-    });
-
-
-
-    // =========================
-    // NORMAL PRE BLOCKS
-    // =========================
-
-    const preBlocks =
-        document.querySelectorAll('pre');
-
-
-
-    preBlocks.forEach((pre, index) => {
-
-        const text =
-            pre.innerText.trim();
-
-
-
-        if (!text) return;
-
-
-
-        if (seen.has(text)) return;
-
-        seen.add(text);
-
-
-
-        const lineCount =
-            text.split('\n').length;
-
-
-
-        const charCount =
-            text.length;
-
-
-
-        const isLargeEnough =
-
-            lineCount >= 2 ||
-
-            charCount >= 80;
-
-
-
-        if (!isLargeEnough) {
-
-            return;
-
-        }
-
-
-
-        codeBlocks.push({
-
-            id: `pre-${index}`,
-
-            text: text,
-
-            lineCount: lineCount,
-
-            charCount: charCount,
-
-            element: pre
-
-        });
-
-    });
-
-    return codeBlocks;
-
-}
-
-function extractPageData() {
-
-    const root = getArticleRoot();
-
-
-
-    if (!root) {
-        return null;
-    }
-
-
-
-    return {
-
-        url: window.location.href,
-
-        title: document.title,
-
-        sections: extractSections(root),
-
-        codeBlocks: extractCodeBlocks(root),
-
-        text: (root.innerText || '')
-            .replace(/\n{3,}/g, '\n\n')
-            .trim()
-            .slice(0, 24000)
-
-    };
-
-}
-
-function getPopupPageContext() {
-    const extractedData = extractPageData();
-    const text = (extractedData?.text || document.body?.innerText || '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim()
-        .slice(0, 24000);
-    const sections = (extractedData?.sections || [])
-        .slice(0, 60)
-        .map((section) => ({
-            heading: section.heading,
-            content: section.content.join('\n').slice(0, 1200)
-        }));
-
-    return {
-        url: window.location.href,
-        title: document.title,
-        text,
-        sections,
-        selection: capturedSelection?.url === window.location.href
-            ? capturedSelection
-            : null
-    };
-}
-
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'GET_PAGE_CONTEXT') {
-        sendResponse(getPopupPageContext());
+        try {
+            const yt = window.SidekickExtraction.youtube;
+            const isYouTubePage = yt.isYouTubePage();
+            const videoId = isYouTubePage ? yt.extractVideoId() : '';
+
+            removeTranscriptInjectedButtons();
+            const snapshot = window.SidekickExtraction.page.extractPageForMessage();
+            const selection = capturedSelection?.url === window.location.href
+                ? capturedSelection
+                : null;
+
+            // Fast path: visible transcript already open, non-YouTube page, or non-video YouTube page.
+            if (!isYouTubePage || !videoId || snapshot.data.transcripts?.length) {
+                sendResponse({
+                    ...snapshot.data,
+                    videoId,
+                    selection,
+                    transcriptError: null
+                });
+                return false;
+            }
+
+            // Fast path: in-memory cache hit for current videoId (0ms).
+            const memoryTranscript = cachedTranscriptsByVideoId.get(videoId);
+            if (memoryTranscript?.segments?.length) {
+                sendResponse({
+                    ...snapshot.data,
+                    videoId,
+                    transcripts: [memoryTranscript],
+                    selection,
+                    transcriptError: null
+                });
+                return false;
+            }
+
+            // Non-blocking: ensure background prefetch is running for this video.
+            scheduleYouTubeTranscriptPrefetch();
+
+            // Check session cache only (local IPC, never waits for network requests!).
+            yt.readCachedTranscript(videoId).then((cached) => {
+                if (cached?.segments?.length) {
+                    cachedTranscriptsByVideoId.set(videoId, cached);
+                }
+                sendResponse({
+                    ...snapshot.data,
+                    videoId,
+                    transcripts: cached?.segments?.length ? [cached] : [],
+                    selection,
+                    transcriptError: null
+                });
+            }).catch(() => {
+                sendResponse({
+                    ...snapshot.data,
+                    videoId,
+                    selection,
+                    transcriptError: null
+                });
+            });
+            return true;
+        } catch (error) {
+            console.error('[Sidekick] Page extraction failed:', error);
+            sendResponse({
+                url: window.location.href,
+                title: document.title,
+                text: '',
+                sections: [],
+                selection: null,
+                error: 'Could not extract this page.'
+            });
+        }
+
         return false;
     }
 
@@ -511,24 +252,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         message?.type === 'NAVIGATE_TO_SECTION' ||
         message?.type === 'GO_TO_SECTION'
     ) {
-        const normalize = (value) => String(value ?? '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .toLowerCase();
-        const heading = normalize(message.heading);
-        const section = extractSections(getArticleRoot()).find(
-            (item) => normalize(item.heading) === heading
-        );
+        const heading = window.SidekickExtraction.page.findHeading(message.heading);
 
-        if (!section?.element) {
-            sendResponse({ error: 'Could not find that section on the current page.' });
+        if (!heading) {
+            sendResponse({
+                error: 'Could not find that section on the current page.'
+            });
             return false;
         }
 
-        section.element.scrollIntoView({
+        heading.scrollIntoView({
             behavior: 'smooth',
             block: 'center'
         });
+
         sendResponse({ ok: true });
         return false;
     }
@@ -561,7 +298,8 @@ function styleInjectedButton(button) {
 
     button.style.cursor = 'pointer';
 
-    button.style.opacity = '0.88';
+    button.style.setProperty('opacity', '1', 'important');
+    button.style.setProperty('pointer-events', 'auto', 'important');
 
     button.style.transition = '0.2s ease';
 
@@ -1706,23 +1444,7 @@ function askAI(prompt, onChunk) {
         let settled = false;
 
         const resolveError = (errorMessage) => {
-            const lower = errorMessage.toLowerCase();
-            if (lower.includes('quota') || lower.includes('429')) {
-                resolve(
-                    'AI provider quota exceeded.\n\nYour API key may have reached its usage limit. Please wait for quota reset or try another provider.'
-                );
-            } else if (
-                lower.includes('503') ||
-                lower.includes('busy') ||
-                lower.includes('overloaded') ||
-                lower.includes('unavailable')
-            ) {
-                resolve(
-                    'AI provider is currently under heavy load.\n\nRetrying after a few seconds often fixes this issue.'
-                );
-            } else {
-                resolve(`AI request failed: ${errorMessage}`);
-            }
+            resolve(errorMessage);
         };
 
         try {
@@ -1740,11 +1462,17 @@ function askAI(prompt, onChunk) {
 
                 settled = true;
                 if (message.type === 'error') {
-                    resolveError(message.error?.message || 'Unknown AI error');
+                    resolveError(
+                        message.error?.message ||
+                        'Sidekick received an unspecified error from the AI provider. Check your provider settings and try again.'
+                    );
                 } else if (message.type === 'complete') {
-                    resolve(streamedText || 'No AI response');
+                    resolve(
+                        streamedText ||
+                        'The AI provider completed the request without returning a response. Try again or choose another model.'
+                    );
                 } else {
-                    resolve('AI response stream ended unexpectedly.');
+                    resolve('The AI response stream ended unexpectedly. Try again.');
                 }
                 streamPort.disconnect();
             });
@@ -1754,7 +1482,9 @@ function askAI(prompt, onChunk) {
                 settled = true;
                 const runtimeError = chrome.runtime.lastError;
                 if (runtimeError) console.error(runtimeError);
-                resolve('Failed to contact background service worker.');
+                resolve(
+                    'Sidekick could not contact its background service. Reload the extension and refresh this page, then try again.'
+                );
             });
 
             streamPort.postMessage({
@@ -1763,30 +1493,78 @@ function askAI(prompt, onChunk) {
             });
         } catch (error) {
             console.error('Could not start AI response stream:', error);
-            resolve('Failed to contact background service worker.');
+            resolve(
+                'Sidekick could not start the AI request. Reload the extension and try again.'
+            );
         }
     });
 }
 
+function isYouTubePage() {
+    try {
+        const hostname = new URL(location.href).hostname.toLowerCase();
+        return hostname === 'youtube.com' ||
+            hostname.endsWith('.youtube.com') ||
+            hostname === 'youtu.be';
+    } catch {
+        return false;
+    }
+}
+
+function isYouTubeTranscriptContent(element) {
+    if (!isYouTubePage() || !(element instanceof Element)) return false;
+
+    const isTranscriptHeadingText = candidate => {
+        const text = (candidate?.innerText || candidate?.textContent || '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return /^transcript$/i.test(text) || /^chapter\s+\d+\b/i.test(text);
+    };
+    if (isTranscriptHeadingText(element) ||
+        isTranscriptHeadingText(element.parentElement)) {
+        return true;
+    }
+
+    const heading = element.matches('h1,h2,h3,h4,h5,h6')
+        ? element
+        : element.closest('h1,h2,h3,h4,h5,h6');
+    const headingText = (heading?.innerText || heading?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (/^(transcript|chapter\s+\d+\b)/i.test(headingText)) return true;
+
+    const selector =
+        'ytd-transcript-renderer, yt-transcript-renderer, ' +
+        'ytd-transcript-segment-list-renderer, ' +
+        'ytd-transcript-segment-renderer, yt-transcript-segment-renderer, ' +
+        'yt-transcript-segment-view-model, ' +
+        '[target-id="engagement-panel-searchable-transcript"], ' +
+        '[id*="transcript" i], [class*="transcript" i]';
+    return Boolean(element.closest(selector));
+}
+
+function removeTranscriptInjectedButtons() {
+    if (!isYouTubePage()) return;
+
+    document.querySelectorAll(
+        '.docsense-heading-button, .docsense-content-explain-button, ' +
+        '.docsense-code-explain-button'
+    ).forEach(button => {
+        if (isYouTubeTranscriptContent(button)) button.remove();
+    });
+
+    document.querySelectorAll('.docsense-code-wrapper').forEach(wrapper => {
+        if (!isYouTubeTranscriptContent(wrapper)) return;
+
+        const code = wrapper.querySelector('pre');
+        if (code) wrapper.replaceWith(code);
+    });
+}
+
 function injectHeadingButtons(sections) {
-
     sections.forEach((sectionData) => {
-
         const headingElement = sectionData.element;
-
-        const ignoredHeadings = [
-            'example',
-            'examples',
-            'see also'
-        ];
-
-        if (
-            ignoredHeadings.includes(
-                sectionData.heading.toLowerCase()
-            )
-        ) {
-            return;
-        }
+        if (isYouTubeTranscriptContent(headingElement)) return;
 
         if (
             headingElement.querySelector(
@@ -1898,19 +1676,127 @@ function injectHeadingButtons(sections) {
 
 }
 
+function injectTestExplainButton(element, contentType, content) {
+    if (isYouTubeTranscriptContent(element)) return;
+
+    if (Array.from(element.children).some(child =>
+        child.classList.contains('docsense-content-explain-button')
+    )) {
+        return;
+    }
+
+    const button = document.createElement('img');
+    button.classList.add('docsense-content-explain-button');
+    if (!styleInjectedButton(button)) return;
+
+    const typeLabel =
+        contentType.charAt(0).toUpperCase() + contentType.slice(1);
+    const label = `${typeLabel} Explanation`;
+    button.alt = `Explain ${typeLabel}`;
+    button.title = `Explain ${typeLabel}`;
+    button.style.width = '28px';
+    button.style.height = '28px';
+    button.style.minWidth = '28px';
+    button.style.minHeight = '28px';
+    button.style.padding = '4px';
+    button.style.marginLeft = '4px';
+    button.style.verticalAlign = 'middle';
+
+    button.addEventListener('click', async (event) => {
+        event.stopPropagation();
+
+        const rect = button.getBoundingClientRect();
+        createAssistantPopup(
+            rect.right + 12,
+            rect.top + 4,
+            label
+        );
+
+        const popup = document.querySelector('.docsense-popup');
+        const responseElement = popup.querySelector('.docsense-response');
+        const aiResponse = await askAI(
+            buildHeadingPrompt(label, content),
+            partial => renderStreamingResponse(responseElement, partial)
+        );
+
+        await displayDocsenseResponse(
+            responseElement,
+            typeof aiResponse === 'string'
+                ? aiResponse
+                : JSON.stringify(aiResponse, null, 2)
+        );
+    });
+
+    button.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const rect = button.getBoundingClientRect();
+        openCustomPromptDialog(
+            rect.right + 8,
+            rect.top,
+            label,
+            content
+        );
+    });
+
+    element.appendChild(button);
+}
+
+function injectParagraphButtons(paragraphs) {
+    paragraphs.forEach((paragraph) => {
+        if (!paragraph.element?.isConnected) return;
+        injectTestExplainButton(
+            paragraph.element,
+            paragraph.type,
+            paragraph.text
+        );
+    });
+}
+
+function injectListButtons() {
+    document.querySelectorAll('ul,ol').forEach((list) => {
+        if (
+            !window.SidekickExtraction.dom.isVisible(list) ||
+            window.SidekickExtraction.dom.isSidekickUI(list)
+        ) {
+            return;
+        }
+
+        const items = Array.from(list.children)
+            .filter(item => item.tagName === 'LI');
+        const lastItem = items[items.length - 1];
+        if (!lastItem) return;
+
+        injectTestExplainButton(
+            lastItem,
+            'List',
+            window.SidekickExtraction.dom.getText(list)
+        );
+    });
+}
+
 function injectCodeButtons(codeBlocks) {
 
     codeBlocks.forEach((codeData) => {
 
         const codeElement = codeData.element;
+        if (!codeElement?.parentElement || !codeElement.parentNode) return;
+        if (isYouTubeTranscriptContent(codeElement)) return;
 
-        if (
-            codeElement.parentElement?.classList.contains(
-                'docsense-code-wrapper'
-            )
-        ) {
-            return;
+        let wrapper = codeElement.parentElement;
+
+        if (!wrapper?.classList.contains('docsense-code-wrapper')) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'docsense-code-wrapper';
+            wrapper.style.position = 'relative';
+            wrapper.style.display = 'block';
+
+            codeElement.parentNode.insertBefore(wrapper, codeElement);
+            wrapper.appendChild(codeElement);
         }
+
+        if (wrapper.querySelector('.docsense-code-explain-button')) return;
 
         const button =
             document.createElement('img');
@@ -1920,29 +1806,9 @@ function injectCodeButtons(codeBlocks) {
             return;
         }
 
-        const wrapper = document.createElement('div');
-
-        wrapper.className =
-            'docsense-code-wrapper';
-
-        wrapper.style.position = 'relative';
-        wrapper.style.display = 'block';
-
-        codeElement.parentNode.insertBefore(
-            wrapper,
-            codeElement
-        );
-
-        wrapper.appendChild(codeElement);
-
         button.style.position = 'absolute';
         button.style.top = '10px';
         button.style.right = '10px';
-        button.style.width = '22px';
-        button.style.height = '22px';
-        button.style.minWidth = '22px';
-        button.style.minHeight = '22px';
-        button.style.padding = '6.5px';
         button.style.zIndex = '99999';
 
         button.addEventListener(
@@ -2352,21 +2218,13 @@ function addDocsenseResponseStyles() {
 
     style.textContent = `
         .docsense-heading-button,
-        .docsense-code-explain-button {
-            opacity: 0 !important;
-            pointer-events: none !important;
-            transition: opacity 0.18s ease !important;
-        }
-
-        h1:hover > .docsense-heading-button,
-        h2:hover > .docsense-heading-button,
-        h3:hover > .docsense-heading-button,
-        h4:hover > .docsense-heading-button,
-        h5:hover > .docsense-heading-button,
-        h6:hover > .docsense-heading-button,
-        .docsense-code-wrapper:hover > .docsense-code-explain-button {
+        .docsense-code-explain-button,
+        .docsense-content-explain-button {
             opacity: 1 !important;
+            display: inline-block !important;
+            visibility: visible !important;
             pointer-events: auto !important;
+            transition: none !important;
         }
 
         .docsense-response,
@@ -2539,7 +2397,8 @@ function applyCheatMode() {
     style.textContent = cheatModeEnabled ? `
         .docsense-heading-button,
         .docsense-selection-actions,
-        .docsense-code-wrapper .docsense-code-explain-button {
+        .docsense-code-wrapper .docsense-code-explain-button,
+        .docsense-content-explain-button {
             display: none !important;
         }
     ` : '';
@@ -2749,21 +2608,40 @@ function initializeDocsense() {
 }
 
 function refreshPageContent() {
-    const extractedData = extractPageData();
-    if (!extractedData) return;
+    removeTranscriptInjectedButtons();
+    const extraction = window.SidekickExtraction.page.extractPageForContent();
 
-    window.docsenseData = extractedData;
-    injectHeadingButtons(extractedData.sections);
-    injectCodeButtons(extractedData.codeBlocks);
+    window.docsenseData = extraction.data;
+    injectHeadingButtons(extraction.sections);
+    injectParagraphButtons(extraction.paragraphs);
+    injectListButtons();
+    injectCodeButtons(extraction.codeBlocks);
+    makeInjectedButtonsAlwaysVisible();
+}
+
+function makeInjectedButtonsAlwaysVisible() {
+    document.querySelectorAll(
+        '.docsense-heading-button, .docsense-code-explain-button, ' +
+        '.docsense-content-explain-button'
+    ).forEach(button => {
+        button.style.setProperty('opacity', '1', 'important');
+        button.style.setProperty('pointer-events', 'auto', 'important');
+    });
 }
 
 function containsInjectableContent(node) {
     if (!(node instanceof Element)) return false;
-    if (node.matches('.docsense-code-wrapper, .docsense-heading-button')) {
+    if (
+        node.matches(
+            '.docsense-code-wrapper, .docsense-heading-button, ' +
+            '.docsense-content-explain-button'
+        ) ||
+        window.SidekickExtraction.dom.isSidekickUI(node)
+    ) {
         return false;
     }
 
-    const selector = 'h1, h2, h3, h4, h5, h6, pre';
+    const selector = 'h1, h2, h3, h4, h5, h6, p, ul, ol, pre';
     return node.matches(selector) || Boolean(node.querySelector(selector));
 }
 
@@ -2771,21 +2649,40 @@ function initializeDynamicPageContent() {
     let refreshTimeout;
     const observer = new MutationObserver((mutations) => {
         const hasContentChanges = mutations.some((mutation) => {
+            const removedInjection = [...mutation.removedNodes].some(node =>
+                node instanceof Element &&
+                node.matches(
+                    '.docsense-heading-button, .docsense-code-explain-button, ' +
+                    '.docsense-content-explain-button'
+                )
+            );
+            if (removedInjection) return true;
+
             if (mutation.type === 'characterData') {
+                const parent = mutation.target.parentElement;
                 return Boolean(
-                    mutation.target.parentElement?.closest(
-                        'h1, h2, h3, h4, h5, h6'
-                    )
+                    parent?.closest('h1, h2, h3, h4, h5, h6, p, li, ul, ol, pre')
                 );
             }
 
-            return [...mutation.addedNodes].some(containsInjectableContent);
+            return [...mutation.addedNodes].some(node => {
+                if (node instanceof Element) {
+                    return containsInjectableContent(node);
+                }
+
+                return node.nodeType === Node.TEXT_NODE &&
+                    Boolean(
+                        node.parentElement?.closest(
+                            'h1, h2, h3, h4, h5, h6, p, li, ul, ol, pre'
+                        )
+                    );
+            });
         });
 
         if (!hasContentChanges) return;
 
         clearTimeout(refreshTimeout);
-        refreshTimeout = setTimeout(refreshPageContent, 180);
+        refreshTimeout = setTimeout(refreshPageContent, isYouTubePage() ? 450 : 180);
     });
 
     observer.observe(document.documentElement, {

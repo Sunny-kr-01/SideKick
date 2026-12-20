@@ -1,3 +1,128 @@
+function formatAIErrorMessage(errorMessage, provider) {
+    const detail = typeof errorMessage === 'string'
+        ? errorMessage.trim()
+        : String(errorMessage || '');
+    const normalized = detail.toLowerCase();
+    const providerNames = {
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        groq: 'Groq',
+        anthropic: 'Anthropic'
+    };
+    const providerName = providerNames[provider] || 'The AI provider';
+    const withDetails = (guidance) => detail
+        ? `${guidance}\n\nProvider details: ${detail}`
+        : guidance;
+
+    if (
+        /user location is not supported|unsupported[_ -](country|region|location)|country\/region.*not supported|location.*not supported|not available in (your )?(country|region)|not supported in (your )?(country|region)|geographic restriction|geo.?restriction|http 451|\b451\b/.test(normalized)
+    ) {
+        return withDetails(
+            `${providerName} rejected the request because of the location it detected. If you're using a VPN or proxy, it may be routing through an unsupported location. Check your network location or choose another configured provider.`
+        );
+    }
+
+    if (/no .{0,30}api key|missing.{0,20}api key|api key.{0,30}(missing|required)/.test(normalized)) {
+        return withDetails(
+            `Add a valid ${providerName} API key in Sidekick Settings, then try again.`
+        );
+    }
+
+    if (
+        /invalid[_ -]api[_ -]key|api[_ -]key[_ -]invalid|api key.{0,30}(not valid|invalid|expired|revoked)|incorrect api key|invalid api key|unauthorized|authentication failed|http 401|\b401\b/.test(normalized)
+    ) {
+        return withDetails(
+            `The ${providerName} API key was rejected. Check that the key is correct, active, and saved in Sidekick Settings.`
+        );
+    }
+
+    if (
+        /insufficient[_ -]quota|resource[_ -]exhausted|quota|billing|payment required|credits? exhausted|hard limit/.test(normalized)
+    ) {
+        return withDetails(
+            `${providerName} reports that your account has no available API quota or billing allowance. Check the provider's billing and usage settings.`
+        );
+    }
+
+    if (/rate.?limit|too many requests|http 429|\b429\b/.test(normalized)) {
+        return withDetails(
+            `${providerName} is receiving requests too quickly. Wait a little and try again, or check your provider's rate limits.`
+        );
+    }
+
+    if (
+        /model.{0,40}(not[_ -]found|does not exist|unavailable|unsupported)|unsupported.{0,20}model|http 404|\b404\b/.test(normalized)
+    ) {
+        return withDetails(
+            `The selected model may be unavailable to your ${providerName} account. Check the model name and your access to it in Sidekick Settings and the provider dashboard.`
+        );
+    }
+
+    if (/no .{0,30}model|model.{0,30}(not configured|required)/.test(normalized)) {
+        return withDetails(
+            `Choose a ${providerName} model in Sidekick Settings, then try again.`
+        );
+    }
+
+    if (
+        /permission|forbidden|access denied|not authorized|http 403|\b403\b/.test(normalized)
+    ) {
+        return withDetails(
+            `${providerName} denied access to this request. Check your account, project permissions, and model access with the provider.`
+        );
+    }
+
+    if (
+        /context length|maximum context|max[_ -]tokens|token limit|prompt.{0,20}too long|request.{0,20}too large|payload too large|http 413|\b413\b|invalid request|bad request/.test(normalized)
+    ) {
+        return withDetails(
+            `The request may be too long or invalid for the selected ${providerName} model. Try a shorter prompt or select a model with a larger context limit.`
+        );
+    }
+
+    if (
+        /failed to fetch|fetch failed|networkerror|network error|err_internet|err_name_not_resolved|err_connection|connection reset|connection refused|offline/.test(normalized)
+    ) {
+        return withDetails(
+            `Sidekick couldn't reach ${providerName}. Check your internet connection and whether a firewall, proxy, or VPN is blocking the provider's API.`
+        );
+    }
+
+    if (/timed? out|timeout|deadline exceeded/.test(normalized)) {
+        return withDetails(
+            `${providerName} did not respond in time. Check your connection and try again.`
+        );
+    }
+
+    if (
+        /overloaded|temporarily unavailable|service unavailable|internal server error|http 5\d\d|\b5\d\d\b|server error/.test(normalized)
+    ) {
+        return withDetails(
+            `${providerName} is temporarily unavailable or busy. Wait a moment and try again.`
+        );
+    }
+
+    if (/unsupported ai provider/.test(normalized)) {
+        return withDetails(
+            'The configured AI provider is not supported. Select Gemini, OpenAI, Groq, or Anthropic in Sidekick Settings.'
+        );
+    }
+
+    if (/non-empty prompt/.test(normalized)) {
+        return withDetails('Sidekick could not send an empty request. Try again.');
+    }
+
+    if (/returned an empty response|did not return a readable stream/.test(normalized)) {
+        return withDetails(
+            `${providerName} did not return a usable response. Try again or select another model.`
+        );
+    }
+
+    return withDetails(
+        `${providerName} request failed. Check your provider settings and try again.`
+    );
+}
+
 async function requestProvider(prompt, apiKey, model, provider) {
     let url;
     let headers = { 'Content-Type': 'application/json' };

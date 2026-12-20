@@ -37,6 +37,14 @@
         "libs/marked.min.js",
         "libs/katex/katex.min.js",
         "libs/katex/contrib/auto-render.min.js",
+        "scripts/extraction/index.js",
+        "scripts/extraction/dom.js",
+        "scripts/extraction/text.js",
+        "scripts/extraction/structures.js",
+        "scripts/extraction/interactive.js",
+        "scripts/extraction/media.js",
+        "scripts/extraction/youtube.js",
+        "scripts/extraction/page.js",
         "scripts/content.js"
       ],
       "run_at": "document_idle"
