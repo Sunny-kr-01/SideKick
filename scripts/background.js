@@ -156,7 +156,9 @@ chrome.runtime.onConnect.addListener((port) => {
                         model,
                         provider,
                         (text) => send({ type: 'chunk', text }),
-                        controller.signal
+                        controller.signal,
+                        0,
+                        typeof message.imageDataUrl === 'string' ? message.imageDataUrl : null
                     );
 
                     if (controller.signal.aborted) return;
@@ -1268,7 +1270,637 @@ async function fetchYouTubeTranscript(trackUrl, pageUrl, tabId) {
     throw new Error(result.error || 'No transcript cues retrieved.');
 }
 
+function parseSrtCaptionTrack(source) {
+    const segments = [];
+    const cuePattern = /(?:^|\n)\d+\s*\r?\n(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}[^\n]*\r?\n([\s\S]*?)(?=\r?\n\s*\r?\n|$)/g;
+    let characterCount = 0;
+    let match;
+
+    while ((match = cuePattern.exec(source))) {
+        const text = decodeCaptionText(match[2])
+            .replace(/\r?\n/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!text) continue;
+
+        const remaining = 30000 - characterCount;
+        if (remaining <= 0) break;
+
+        const clippedText = text.slice(0, remaining);
+        segments.push({
+            timestamp: formatCaptionTimestamp(parseVttTimestamp(match[1].replace(',', '.')) * 1000),
+            text: clippedText
+        });
+        characterCount += clippedText.length;
+        if (segments.length >= 1500) break;
+    }
+
+    return segments;
+}
+
+async function fetchGenericSubtitleTrack(tabId, trackUrl) {
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(trackUrl);
+        if (!['https:', 'http:'].includes(parsedUrl.protocol)) {
+            return { segments: [], error: 'Unsupported subtitle URL protocol.' };
+        }
+    } catch {
+        return { segments: [], error: 'Invalid subtitle URL.' };
+    }
+
+    let body = '';
+    let contentType = '';
+
+    // Try authenticated fetch inside the page first (handles Coursera/Udemy/LMS cookies).
+    if (Number.isInteger(tabId)) {
+        try {
+            const results = await chrome.scripting.executeScript({
+                target: { tabId },
+                world: 'MAIN',
+                func: async (url) => {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 4500);
+                    try {
+                        const res = await fetch(url, { credentials: 'include', signal: controller.signal });
+                        if (!res.ok) return { ok: false, status: res.status };
+                        const text = await res.text();
+                        return {
+                            ok: true,
+                            contentType: res.headers.get('content-type') || '',
+                            body: text.length <= 2000000 ? text : ''
+                        };
+                    } catch (err) {
+                        return { ok: false, error: err?.message || 'fetch failed' };
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                },
+                args: [parsedUrl.href]
+            });
+            const pageRes = results[0]?.result;
+            if (pageRes?.ok && pageRes.body) {
+                body = pageRes.body;
+                contentType = pageRes.contentType || '';
+            }
+        } catch {}
+    }
+
+    // Fallback: background service worker fetch (handles cross-origin CDN VTT tracks with no CORS headers).
+    if (!body) {
+        try {
+            const res = await fetchWithTimeout(parsedUrl.href, { cache: 'no-store' }, 4500);
+            if (!res.ok) return { segments: [], error: `HTTP ${res.status}` };
+            contentType = res.headers.get('content-type') || '';
+            const text = await res.text();
+            body = text.length <= 2000000 ? text : '';
+        } catch (err) {
+            return { segments: [], error: err?.message || 'Subtitle fetch failed.' };
+        }
+    }
+
+    if (!body.trim() || looksLikeHtml(body)) {
+        return { segments: [], error: `Empty or HTML subtitle response (${contentType || 'unknown'}).` };
+    }
+
+    let segments = parseYouTubeCaptionBody(body, parsedUrl.pathname.endsWith('.ttml') ? 'ttml' : 'vtt');
+    if (!segments.length && /-->/.test(body)) {
+        segments = parseSrtCaptionTrack(body);
+    }
+    return {
+        segments,
+        error: segments.length ? null : 'Could not parse subtitle cues.'
+    };
+}
+
+// Read-only collector injected into ALL accessible frames (top + iframes) WITHOUT adding any UI buttons.
+// Captures live player state, auto-hidden controls, ARIA labels/sliders, MediaSession, JSON-LD,
+// open Shadow DOM text, HTML5 <track> subtitles, generic LMS transcripts, modals, and code editors.
+async function collectAllFramesLiveContext(tabId) {
+    if (!Number.isInteger(tabId)) return null;
+
+    let frameResults = [];
+    try {
+        frameResults = await chrome.scripting.executeScript({
+            target: { tabId, allFrames: true },
+            world: 'MAIN',
+            func: () => {
+                const isTop = window === window.top;
+                const url = location.href || '';
+                if (/^(about:blank|chrome:|edge:|chrome-extension:)/i.test(url)) return null;
+                if (/(doubleclick|googlesyndication|googletagmanager|google-analytics|adservice|amazon-adsystem|taboola|outbrain|facebook\.com\/tr)/i.test(url)) {
+                    return null;
+                }
+
+                const cleanText = (val, max = 300) => String(val || '')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .slice(0, max);
+
+                const formatSec = (seconds) => {
+                    if (!Number.isFinite(seconds) || seconds < 0) return '';
+                    const total = Math.floor(seconds);
+                    const h = Math.floor(total / 3600);
+                    const m = Math.floor((total % 3600) / 60);
+                    const s = total % 60;
+                    return h
+                        ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+                        : `${m}:${String(s).padStart(2, '0')}`;
+                };
+
+                const absUrl = (val) => {
+                    if (!val) return '';
+                    try { return new URL(val, document.baseURI).href; } catch { return ''; }
+                };
+
+                // Skip tiny hidden tracking iframes.
+                if (!isTop && window.innerWidth < 80 && window.innerHeight < 80 && !document.querySelector('video, audio')) {
+                    return null;
+                }
+
+                const result = {
+                    isTop,
+                    url,
+                    title: cleanText(document.title, 200),
+                    meta: {},
+                    structuredData: [],
+                    mediaSession: null,
+                    mediaPlayers: [],
+                    playerHints: [],
+                    activeOverlays: [],
+                    navigationState: [],
+                    transcripts: [],
+                    codeEditors: [],
+                    frameText: ''
+                };
+
+                // 1. Meta tags (OpenGraph, Twitter, standard)
+                if (isTop || document.head?.querySelector('meta[property^="og:"]')) {
+                    const metaSelectors = {
+                        description: 'meta[name="description"]',
+                        author: 'meta[name="author"]',
+                        ogTitle: 'meta[property="og:title"]',
+                        ogDescription: 'meta[property="og:description"]',
+                        ogType: 'meta[property="og:type"]',
+                        ogSiteName: 'meta[property="og:site_name"]',
+                        twitterTitle: 'meta[name="twitter:title"]',
+                        twitterDescription: 'meta[name="twitter:description"]',
+                        publishedTime: 'meta[property="article:published_time"]',
+                        videoDuration: 'meta[property="video:duration"]'
+                    };
+                    for (const [key, sel] of Object.entries(metaSelectors)) {
+                        const val = cleanText(document.querySelector(sel)?.getAttribute('content'), 400);
+                        if (val) result.meta[key] = val;
+                    }
+                }
+
+                // 2. JSON-LD structured data (TVEpisode, VideoObject, Course, Article, Quiz, etc.)
+                const ldScripts = document.querySelectorAll('script[type="application/ld+json"]');
+                for (let i = 0; i < Math.min(ldScripts.length, 6); i += 1) {
+                    try {
+                        const parsed = JSON.parse(ldScripts[i].textContent || '');
+                        const nodes = Array.isArray(parsed)
+                            ? parsed
+                            : (Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed]);
+                        for (const node of nodes) {
+                            if (!node || typeof node !== 'object') continue;
+                            const type = Array.isArray(node['@type']) ? node['@type'].join(',') : (node['@type'] || '');
+                            if (!/(VideoObject|TVEpisode|TVSeries|Movie|Episode|Course|LearningResource|Article|TechArticle|BlogPosting|NewsArticle|Quiz|Question|PodcastEpisode|AudioObject)/i.test(type)) {
+                                continue;
+                            }
+                            const compact = { type };
+                            for (const field of ['name', 'headline', 'description', 'seasonNumber', 'episodeNumber', 'duration', 'datePublished', 'educationalLevel', 'teaches']) {
+                                if (node[field] !== undefined && node[field] !== null && node[field] !== '') {
+                                    compact[field] = cleanText(String(node[field]), 250);
+                                }
+                            }
+                            if (node.partOfSeries?.name) compact.series = cleanText(node.partOfSeries.name, 150);
+                            if (node.partOfSeason?.seasonNumber !== undefined) compact.seasonNumber = String(node.partOfSeason.seasonNumber);
+                            if (node.provider?.name) compact.provider = cleanText(node.provider.name, 100);
+                            if (node.author?.name) compact.author = cleanText(node.author.name, 100);
+                            result.structuredData.push(compact);
+                            if (result.structuredData.length >= 6) break;
+                        }
+                    } catch {}
+                }
+
+                // 3. MediaSession metadata (streaming players, podcasts, Coursera, etc.)
+                try {
+                    const ms = navigator.mediaSession?.metadata;
+                    if (ms && (ms.title || ms.artist || ms.album)) {
+                        result.mediaSession = {
+                            title: cleanText(ms.title, 200),
+                            artist: cleanText(ms.artist, 150),
+                            album: cleanText(ms.album, 150)
+                        };
+                    }
+                } catch {}
+
+                // Collect open Shadow DOM text inside a given root (bounded for speed).
+                const collectShadowAndHiddenText = (root, maxChars = 1500) => {
+                    const parts = [];
+                    const seen = new Set();
+                    let charCount = 0;
+                    const pushPart = (raw) => {
+                        const t = cleanText(raw, 300);
+                        if (!t || seen.has(t) || charCount >= maxChars) return;
+                        seen.add(t);
+                        parts.push(t);
+                        charCount += t.length;
+                    };
+
+                    const inspectRoot = (scope, depth = 0) => {
+                        if (!scope?.querySelectorAll || depth > 4 || charCount >= maxChars) return;
+                        const els = scope.querySelectorAll('[aria-label], [title], [role="slider"], [role="progressbar"], time, h1, h2, h3, [class*="title" i], [class*="episode" i], [class*="season" i], [class*="time" i], [class*="duration" i], [class*="chapter" i], [class*="lecture" i], [class*="lesson" i]');
+                        const limit = Math.min(els.length, 160);
+                        for (let i = 0; i < limit && charCount < maxChars; i += 1) {
+                            const el = els[i];
+                            const role = el.getAttribute('role') || '';
+                            const aria = el.getAttribute('aria-label') || '';
+                            const titleAttr = el.getAttribute('title') || '';
+                            if (role === 'slider' || role === 'progressbar') {
+                                const vText = el.getAttribute('aria-valuetext') || '';
+                                const vNow = el.getAttribute('aria-valuenow') || '';
+                                const vMax = el.getAttribute('aria-valuemax') || '';
+                                const sliderInfo = [aria, vText || (vNow && vMax ? `${vNow}/${vMax}` : '')].filter(Boolean).join(': ');
+                                if (sliderInfo) pushPart(`[${role}] ${sliderInfo}`);
+                            } else {
+                                if (aria && aria.length >= 3 && !/^(mute|unmute|play|pause|settings|fullscreen|volume|menu|close|next|previous|more)$/i.test(aria.trim())) {
+                                    pushPart(aria);
+                                }
+                                if (titleAttr && titleAttr !== aria && titleAttr.length >= 3) {
+                                    pushPart(titleAttr);
+                                }
+                            }
+                            const tc = cleanText(el.textContent, 200);
+                            if (tc && tc.length >= 2 && tc.length <= 160 &&
+                                (/\b(S\d{1,2}\s*[•·:\-x]?\s*E\d{1,3}|Season\s+\d+|Episode\s+\d+|Ep\.?\s*\d+|Lecture\s+\d+|Module\s+\d+|Lesson\s+\d+|Week\s+\d+|Chapter\s+\d+|\d{1,2}:\d{2})\b/i.test(tc) ||
+                                 /(title|episode|season|chapter|lecture|lesson|time|duration)/i.test((el.className || '').toString()))) {
+                                pushPart(tc);
+                            }
+                            if (el.shadowRoot) inspectRoot(el.shadowRoot, depth + 1);
+                        }
+                        if (depth === 0) {
+                            const allWithShadow = scope.querySelectorAll('*');
+                            const scanLimit = Math.min(allWithShadow.length, 1500);
+                            for (let i = 0; i < scanLimit && charCount < maxChars; i += 1) {
+                                if (allWithShadow[i].shadowRoot) {
+                                    inspectRoot(allWithShadow[i].shadowRoot, depth + 1);
+                                }
+                            }
+                        }
+                    };
+                    inspectRoot(root, 0);
+                    return parts;
+                };
+
+                // 4. Live <video> / <audio> elements + HTML5 <track> captions + in-memory cues
+                const mediaEls = document.querySelectorAll('video, audio');
+                for (let i = 0; i < Math.min(mediaEls.length, 5); i += 1) {
+                    const el = mediaEls[i];
+                    const tracks = [];
+                    for (const trackEl of el.querySelectorAll('track')) {
+                        const kind = (trackEl.kind || '').toLowerCase();
+                        if (kind && !['subtitles', 'captions', 'descriptions', 'chapters'].includes(kind)) continue;
+                        tracks.push({
+                            kind: kind || 'captions',
+                            label: cleanText(trackEl.label, 80),
+                            language: cleanText(trackEl.srclang, 20),
+                            src: absUrl(trackEl.getAttribute('src'))
+                        });
+                    }
+
+                    // Extract already-loaded textTrack cues (works even for blob:/HLS/DASH WebVTT!).
+                    let inlineCueSegments = [];
+                    try {
+                        const textTracks = el.textTracks || [];
+                        for (let t = 0; t < textTracks.length; t += 1) {
+                            const tt = textTracks[t];
+                            if (!['subtitles', 'captions'].includes((tt.kind || '').toLowerCase())) continue;
+                            if (tt.cues && tt.cues.length > 0) {
+                                const segs = [];
+                                let chars = 0;
+                                for (let c = 0; c < Math.min(tt.cues.length, 1200) && chars < 20000; c += 1) {
+                                    const cue = tt.cues[c];
+                                    const txt = cleanText(cue.text, 400);
+                                    if (!txt) continue;
+                                    segs.push({ timestamp: formatSec(cue.startTime), text: txt });
+                                    chars += txt.length;
+                                }
+                                if (segs.length > inlineCueSegments.length) {
+                                    inlineCueSegments = segs;
+                                    if (segs.length >= 20) break;
+                                }
+                            }
+                        }
+                    } catch {}
+
+                    // Find the nearest player wrapper to read auto-hidden (opacity:0) control bar text & ARIA!
+                    const playerContainer = el.closest('[role="dialog"], [aria-modal="true"], [class*="player" i], [id*="player" i], [data-player], main, article') || el.parentElement;
+                    const controlHints = playerContainer ? collectShadowAndHiddenText(playerContainer, 1200) : [];
+                    // Also grab compact raw textContent of the player bar/chrome (catches opacity:0 / faded episode titles!)
+                    let containerText = '';
+                    if (playerContainer) {
+                        const barEls = playerContainer.querySelectorAll('[class*="control" i], [class*="bottom" i], [class*="header" i], [class*="title" i], [class*="info" i], [class*="meta" i], [class*="bar" i], [class*="overlay" i], [class*="caption" i], [class*="episode" i]');
+                        const snippets = [];
+                        const seen = new Set();
+                        let len = 0;
+                        for (let b = 0; b < Math.min(barEls.length, 40) && len < 900; b += 1) {
+                            const txt = cleanText(barEls[b].textContent, 240);
+                            if (!txt || txt.length < 2 || seen.has(txt)) continue;
+                            seen.add(txt);
+                            snippets.push(txt);
+                            len += txt.length;
+                        }
+                        containerText = snippets.join(' | ');
+                    }
+
+                    const duration = Number.isFinite(el.duration) ? el.duration : null;
+                    const currentTime = Number.isFinite(el.currentTime) ? el.currentTime : null;
+
+                    result.mediaPlayers.push({
+                        tag: el.tagName.toLowerCase(),
+                        title: cleanText(el.getAttribute('title') || el.getAttribute('aria-label'), 200),
+                        currentTime: currentTime !== null ? formatSec(currentTime) : '',
+                        duration: duration !== null ? formatSec(duration) : '',
+                        currentTimeSec: currentTime !== null ? Math.round(currentTime) : null,
+                        durationSec: duration !== null ? Math.round(duration) : null,
+                        paused: Boolean(el.paused),
+                        ended: Boolean(el.ended),
+                        playbackRate: el.playbackRate || 1,
+                        tracks,
+                        controlHints,
+                        containerText
+                    });
+
+                    if (inlineCueSegments.length) {
+                        result.transcripts.push({
+                            id: `html5-track-${i + 1}`,
+                            title: cleanText(document.title, 150),
+                            source: 'html5-video-texttrack',
+                            segments: inlineCueSegments
+                        });
+                    }
+                }
+
+                // 5. Active modal / dialog / fullscreen overlay (like streaming episode pop-ups!)
+                const overlays = [];
+                if (document.fullscreenElement) overlays.push(document.fullscreenElement);
+                document.querySelectorAll('[role="dialog"], [aria-modal="true"]').forEach(el => {
+                    if (overlays.length < 3 && !overlays.includes(el)) overlays.push(el);
+                });
+                for (const overlay of overlays) {
+                    const hints = collectShadowAndHiddenText(overlay, 1000);
+                    const rawText = cleanText(overlay.textContent, 1000);
+                    if (hints.length || rawText) {
+                        result.activeOverlays.push({
+                            label: cleanText(overlay.getAttribute('aria-label') || overlay.getAttribute('title'), 150),
+                            hints,
+                            text: rawText
+                        });
+                    }
+                }
+
+                // 6. Player/slider ARIA hints even on pages where <video> is in a nested iframe or custom element
+                if (!result.mediaPlayers.length) {
+                    const hints = collectShadowAndHiddenText(document.body || document.documentElement, 1000);
+                    if (hints.length) result.playerHints = hints.slice(0, 25);
+                }
+
+                // 7. Navigation / course / lesson state (breadcrumbs, aria-current, active tabs)
+                const navSeen = new Set();
+                const navEls = document.querySelectorAll('[aria-current="page"], [aria-current="step"], [aria-current="true"], [aria-selected="true"], nav[aria-label*="breadcrumb" i] a, nav[aria-label*="breadcrumb" i] span, .breadcrumb a, .breadcrumb li');
+                for (let i = 0; i < Math.min(navEls.length, 30); i += 1) {
+                    const txt = cleanText(navEls[i].innerText || navEls[i].textContent, 140);
+                    if (!txt || navSeen.has(txt)) continue;
+                    navSeen.add(txt);
+                    result.navigationState.push(txt);
+                    if (result.navigationState.length >= 15) break;
+                }
+
+                // 8. Generic non-YouTube visible transcripts (Coursera, Udemy, edX, Khan, Panopto, Vimeo, Loom, etc.)
+                if (!/(^|\.)youtube\.com$|^youtu\.be$/i.test(location.hostname)) {
+                    const genericSelectors = [
+                        '.rc-Transcript .rc-Paragraph',
+                        '[data-testid="transcript-cue"]',
+                        '[data-purpose="transcript-cue"]',
+                        '.transcript-text .transcript-cue',
+                        '[class*="transcript" i] [class*="cue" i]',
+                        '[class*="transcript" i] [class*="phrase" i]',
+                        '[class*="transcript" i] [class*="segment" i]'
+                    ].join(',');
+                    const cueEls = document.querySelectorAll(genericSelectors);
+                    if (cueEls.length >= 2) {
+                        const segs = [];
+                        let chars = 0;
+                        for (let i = 0; i < Math.min(cueEls.length, 1200) && chars < 20000; i += 1) {
+                            const txt = cleanText(cueEls[i].innerText || cueEls[i].textContent, 400);
+                            if (!txt) continue;
+                            const m = /^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.+)$/.exec(txt);
+                            if (m) {
+                                segs.push({ timestamp: m[1], text: m[2] });
+                                chars += m[2].length;
+                            } else {
+                                segs.push({ timestamp: '', text: txt });
+                                chars += txt.length;
+                            }
+                        }
+                        if (segs.length >= 2) {
+                            result.transcripts.push({
+                                id: 'generic-dom-transcript',
+                                title: cleanText(document.title, 150),
+                                source: 'visible-generic-transcript',
+                                segments: segs
+                            });
+                        }
+                    }
+                }
+
+                // 9. Visible code editors (CodeMirror, Ace, Monaco — LeetCode, Coursera labs, tutorials)
+                const editorChecks = [
+                    { name: 'monaco', sel: '.monaco-editor .view-lines' },
+                    { name: 'codemirror6', sel: '.cm-editor .cm-content' },
+                    { name: 'codemirror5', sel: '.CodeMirror-code' },
+                    { name: 'ace', sel: '.ace_editor .ace_content' }
+                ];
+                for (const ec of editorChecks) {
+                    const el = document.querySelector(ec.sel);
+                    if (!el) continue;
+                    const code = String(el.innerText || el.textContent || '').trim().slice(0, 6000);
+                    if (code.length >= 10) {
+                        result.codeEditors.push({ editor: ec.name, code });
+                        if (result.codeEditors.length >= 2) break;
+                    }
+                }
+
+                // 10. Non-top iframe text (captures embedded video players, slides, LMS lectures, sandboxes!)
+                if (!isTop) {
+                    const raw = String(document.body?.innerText || document.body?.textContent || '')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    result.frameText = raw.slice(0, 4000);
+                }
+
+                // Return only if frame actually contributed useful context.
+                const hasData = isTop ||
+                    result.mediaPlayers.length ||
+                    result.activeOverlays.length ||
+                    result.transcripts.length ||
+                    result.codeEditors.length ||
+                    result.mediaSession ||
+                    result.structuredData.length ||
+                    result.playerHints.length ||
+                    result.frameText.length >= 15;
+                return hasData ? result : null;
+            }
+        });
+    } catch (error) {
+        console.warn('[Sidekick] Could not inspect all frames:', error?.message || error);
+        return null;
+    }
+
+    const frames = (frameResults || [])
+        .map(entry => entry?.result)
+        .filter(Boolean);
+    if (!frames.length) return null;
+
+    const topFrame = frames.find(f => f.isTop) || frames[0];
+    const subFrames = frames.filter(f => !f.isTop);
+
+    const liveContext = {
+        meta: topFrame.meta || {},
+        structuredData: [],
+        mediaSession: topFrame.mediaSession || null,
+        mediaPlayers: [],
+        playerHints: [],
+        activeOverlays: [],
+        navigationState: topFrame.navigationState || [],
+        codeEditors: [],
+        transcripts: [],
+        iframeContexts: []
+    };
+
+    for (const frame of frames) {
+        const frameLabel = frame.isTop ? 'main' : (() => {
+            try { return `iframe:${new URL(frame.url).hostname}`; } catch { return 'iframe'; }
+        })();
+
+        if (!liveContext.mediaSession && frame.mediaSession) {
+            liveContext.mediaSession = { ...frame.mediaSession, source: frameLabel };
+        }
+        for (const item of frame.structuredData || []) {
+            liveContext.structuredData.push({ ...item, source: frameLabel });
+        }
+        for (const player of frame.mediaPlayers || []) {
+            liveContext.mediaPlayers.push({ ...player, source: frameLabel });
+        }
+        for (const hint of frame.playerHints || []) {
+            if (!liveContext.playerHints.includes(hint)) liveContext.playerHints.push(hint);
+        }
+        for (const overlay of frame.activeOverlays || []) {
+            liveContext.activeOverlays.push({ ...overlay, source: frameLabel });
+        }
+        for (const editor of frame.codeEditors || []) {
+            liveContext.codeEditors.push({ ...editor, source: frameLabel });
+        }
+        for (const tr of frame.transcripts || []) {
+            liveContext.transcripts.push({ ...tr, frame: frameLabel });
+        }
+        if (!frame.isTop && (frame.title || frame.frameText)) {
+            liveContext.iframeContexts.push({
+                url: frame.url,
+                title: frame.title,
+                text: frame.frameText.slice(0, 2500)
+            });
+        }
+    }
+
+    // Keep bounds compact so prompts stay crisp and fast.
+    liveContext.structuredData = liveContext.structuredData.slice(0, 6);
+    liveContext.mediaPlayers = liveContext.mediaPlayers.slice(0, 4);
+    liveContext.playerHints = liveContext.playerHints.slice(0, 25);
+    liveContext.activeOverlays = liveContext.activeOverlays.slice(0, 3);
+    liveContext.navigationState = liveContext.navigationState.slice(0, 15);
+    liveContext.codeEditors = liveContext.codeEditors.slice(0, 2);
+    liveContext.transcripts = liveContext.transcripts.slice(0, 3);
+    liveContext.iframeContexts = liveContext.iframeContexts.slice(0, 4);
+    liveContext.subFrameCount = subFrames.length;
+    liveContext.capturedAt = Date.now();
+
+    return liveContext;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === 'CAPTURE_VISIBLE_SCREEN') {
+        // Security: only accept requests from trusted extension pages (never content scripts).
+        const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
+        if (!isExtensionSender) {
+            sendResponse({ error: 'Screen capture is only allowed from the Sidekick panel.' });
+            return false;
+        }
+        const windowId = Number.isInteger(message.windowId) ? message.windowId : undefined;
+        const tabUrl = typeof message.tabUrl === 'string' ? message.tabUrl : '';
+        if (/^(?:chrome|chrome-extension|edge|brave|about|devtools|view-source):/i.test(tabUrl)) {
+            sendResponse({ error: 'Cannot capture protected browser pages.' });
+            return false;
+        }
+
+        chrome.tabs.captureVisibleTab(
+            windowId,
+            { format: 'jpeg', quality: 65 },
+            (dataUrl) => {
+                if (chrome.runtime.lastError || !dataUrl) {
+                    sendResponse({
+                        error: chrome.runtime.lastError?.message || 'Could not capture the visible tab.'
+                    });
+                    return;
+                }
+                if (dataUrl.length > 5500000) {
+                    sendResponse({ error: 'Captured screenshot is too large to send safely.' });
+                    return;
+                }
+                sendResponse({ imageDataUrl: dataUrl });
+            }
+        );
+        return true;
+    }
+
+    if (message?.type === 'GET_LIVE_PAGE_CONTEXT') {
+        const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
+        const tabId = Number.isInteger(sender.tab?.id)
+            ? sender.tab.id
+            : (isExtensionSender && Number.isInteger(message.tabId) ? message.tabId : null);
+
+        if (!Number.isInteger(tabId)) {
+            sendResponse({ liveContext: null, error: 'No active tab ID.' });
+            return false;
+        }
+
+        collectAllFramesLiveContext(tabId)
+            .then(liveContext => sendResponse({ liveContext }))
+            .catch(error => {
+                console.warn('[Sidekick] Live context extraction failed:', error);
+                sendResponse({ liveContext: null, error: error?.message || 'Live context extraction failed.' });
+            });
+        return true;
+    }
+
+    if (message?.type === 'FETCH_GENERIC_SUBTITLE_TRACK') {
+        const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
+        const tabId = Number.isInteger(sender.tab?.id)
+            ? sender.tab.id
+            : (isExtensionSender && Number.isInteger(message.tabId) ? message.tabId : null);
+        if (typeof message.trackUrl !== 'string' || !message.trackUrl.trim()) {
+            sendResponse({ segments: [], error: 'Missing subtitle track URL.' });
+            return false;
+        }
+
+        fetchGenericSubtitleTrack(tabId, message.trackUrl)
+            .then(result => sendResponse(result))
+            .catch(error => sendResponse({ segments: [], error: error?.message || 'Subtitle fetch failed.' }));
+        return true;
+    }
+
     if (message?.type === 'PREFETCH_YOUTUBE_TRANSCRIPT') {
         const senderUrl = sender.url || sender.tab?.url || '';
         const tabId = sender.tab?.id;
@@ -1449,7 +2081,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     prompt,
                     apiKey,
                     model,
-                    provider
+                    provider,
+                    typeof message.imageDataUrl === 'string' ? message.imageDataUrl : null
                 );
                 if (!text) {
                     throw new Error(`${provider} returned an empty response.`);

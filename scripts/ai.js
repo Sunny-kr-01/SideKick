@@ -123,34 +123,72 @@ function formatAIErrorMessage(errorMessage, provider) {
     );
 }
 
-async function requestProvider(prompt, apiKey, model, provider) {
+function parseValidatedImageDataUrl(imageDataUrl) {
+    if (typeof imageDataUrl !== 'string' || !imageDataUrl) return null;
+    if (imageDataUrl.length > 5500000) return null;
+    const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(imageDataUrl);
+    if (!match) return null;
+    return { mimeType: match[1], base64: match[2], dataUrl: imageDataUrl };
+}
+
+function isModelVisionCapable(provider, model) {
+    const m = String(model || '').toLowerCase();
+    if (provider === 'gemini') return true;
+    if (provider === 'anthropic') return true;
+    if (provider === 'openai') return !/^o1-mini\b|^o3-mini\b/i.test(m);
+    if (provider === 'groq') return /vision|llama-4/i.test(m);
+    return false;
+}
+
+async function requestProvider(prompt, apiKey, model, provider, imageDataUrl) {
     let url;
     let headers = { 'Content-Type': 'application/json' };
     let body;
+    const image = parseValidatedImageDataUrl(imageDataUrl);
+
+    if (image && !isModelVisionCapable(provider, model)) {
+        throw new Error(`The selected ${provider} model (${model}) does not support screenshots. Switch to a vision model (e.g. Gemini, GPT-4o, Claude) or turn off "Include screen".`);
+    }
 
     if (provider === 'gemini') {
         url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const parts = [{ text: prompt }];
+        if (image) {
+            parts.push({ inline_data: { mime_type: image.mimeType, data: image.base64 } });
+        }
         body = {
-            contents: [{ parts: [{ text: prompt }] }]
+            contents: [{ parts }]
         };
     } else if (provider === 'openai' || provider === 'groq') {
         url = provider === 'openai'
             ? 'https://api.openai.com/v1/chat/completions'
             : 'https://api.groq.com/openai/v1/chat/completions';
         headers.Authorization = `Bearer ${apiKey}`;
+        const content = image
+            ? [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: image.dataUrl } }
+            ]
+            : prompt;
         body = {
             model,
-            messages: [{ role: 'user', content: prompt }]
+            messages: [{ role: 'user', content }]
         };
     } else if (provider === 'anthropic') {
         url = 'https://api.anthropic.com/v1/messages';
         headers['x-api-key'] = apiKey;
         headers['anthropic-version'] = '2023-06-01';
         headers['anthropic-dangerous-direct-browser-access'] = 'true';
+        const content = image
+            ? [
+                { type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.base64 } },
+                { type: 'text', text: prompt }
+            ]
+            : prompt;
         body = {
             model,
             max_tokens: 4096,
-            messages: [{ role: 'user', content: prompt }]
+            messages: [{ role: 'user', content }]
         };
     } else {
         throw new Error(`Unsupported AI provider: ${provider}`);
@@ -190,37 +228,56 @@ async function requestProvider(prompt, apiKey, model, provider) {
         : content?.map((part) => part.text || '').join('\n').trim();
 }
 
-async function askAI(prompt, apiKey, model, provider) {
+async function askAI(prompt, apiKey, model, provider, imageDataUrl) {
     try {
-        return await requestProvider(prompt, apiKey, model, provider);
+        return await requestProvider(prompt, apiKey, model, provider, imageDataUrl);
     } catch (error) {
         if (provider !== 'gemini' || !/503|busy|overloaded|unavailable/i.test(error.message)) {
             throw error;
         }
 
         await new Promise((resolve) => setTimeout(resolve, 3000));
-        return requestProvider(prompt, apiKey, model, provider);
+        return requestProvider(prompt, apiKey, model, provider, imageDataUrl);
     }
 }
 
-async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCount = 0) {
+async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCount = 0, imageDataUrl = null) {
     let url;
     let headers = { 'Content-Type': 'application/json' };
     let body;
+    const image = parseValidatedImageDataUrl(imageDataUrl);
+
+    if (image && !isModelVisionCapable(provider, model)) {
+        return {
+            error: {
+                message: `The selected ${provider} model (${model}) does not support screenshots. Switch to a vision model (e.g. Gemini, GPT-4o, Claude) or turn off "Include screen".`
+            }
+        };
+    }
 
     if (provider === 'gemini') {
         url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+        const parts = [{ text: prompt }];
+        if (image) {
+            parts.push({ inline_data: { mime_type: image.mimeType, data: image.base64 } });
+        }
         body = {
-            contents: [{ parts: [{ text: prompt }] }]
+            contents: [{ parts }]
         };
     } else if (provider === 'openai' || provider === 'groq') {
         url = provider === 'openai'
             ? 'https://api.openai.com/v1/chat/completions'
             : 'https://api.groq.com/openai/v1/chat/completions';
         headers.Authorization = `Bearer ${apiKey}`;
+        const content = image
+            ? [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: image.dataUrl } }
+            ]
+            : prompt;
         body = {
             model,
-            messages: [{ role: 'user', content: prompt }],
+            messages: [{ role: 'user', content }],
             stream: true
         };
     } else if (provider === 'anthropic') {
@@ -228,10 +285,16 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
         headers['x-api-key'] = apiKey;
         headers['anthropic-version'] = '2023-06-01';
         headers['anthropic-dangerous-direct-browser-access'] = 'true';
+        const content = image
+            ? [
+                { type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.base64 } },
+                { type: 'text', text: prompt }
+            ]
+            : prompt;
         body = {
             model,
             max_tokens: 4096,
-            messages: [{ role: 'user', content: prompt }],
+            messages: [{ role: 'user', content }],
             stream: true
         };
     } else {
@@ -288,7 +351,8 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
                         provider,
                         onText,
                         signal,
-                        retryCount + 1
+                        retryCount + 1,
+                        imageDataUrl
                     );
                 }
                 return {};

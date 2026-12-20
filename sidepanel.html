@@ -131,6 +131,18 @@
     }
     .jump-button:hover { background: #4a4d61; }
     .ask-form { display: flex; flex-direction: column; gap: 8px; }
+    .screen-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: fit-content;
+      color: #a4a5b1;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .screen-toggle input { accent-color: #7378df; cursor: pointer; }
+    .screen-toggle:has(input:checked) { color: #c4c7ff; }
     .status { min-height: 18px; margin-top: 10px; color: #b9b9c5; font-size: 12px; }
     .status:empty { display: none; }
     .status.error { color: #ff9a9a; }
@@ -157,6 +169,10 @@
           <span>Your question</span>
           <textarea id="askInput" rows="2" placeholder="Ask anything about this page..." required></textarea>
         </label>
+        <label class="screen-toggle" title="One-time screenshot of this visible tab for this question only (auto-resets off after sending; never saved).">
+          <input type="checkbox" id="includeScreenToggle">
+          <span>Include screen (one-time)</span>
+        </label>
         <button class="primary-button" id="askButton" type="submit">Ask AI</button>
       </form>
     </section>
@@ -164,6 +180,7 @@
 
   <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
   <script src="libs/marked.min.js"></script>
+  <script src="libs/pdfjs/pdf.min.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

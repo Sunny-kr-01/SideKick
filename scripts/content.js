@@ -181,9 +181,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
             removeTranscriptInjectedButtons();
             const snapshot = window.SidekickExtraction.page.extractPageForMessage();
-            const selection = capturedSelection?.url === window.location.href
-                ? capturedSelection
-                : null;
+            // Passive read only: sees currently highlighted text even when Selection Mode is OFF,
+            // without showing any popup/buttons or changing Selection Mode behavior.
+            const liveSel = window.getSelection();
+            const liveSelectedText = liveSel?.toString().trim() || '';
+            const selection = liveSelectedText
+                ? {
+                    text: getSelectionContext(liveSel) || liveSelectedText.slice(0, 6000),
+                    selectedText: liveSelectedText.slice(0, 4000),
+                    url: window.location.href,
+                    source: 'live-selection'
+                }
+                : (capturedSelection?.url === window.location.href
+                    ? capturedSelection
+                    : null);
 
             // Fast path: visible transcript already open, non-YouTube page, or non-video YouTube page.
             if (!isYouTubePage || !videoId || snapshot.data.transcripts?.length) {
