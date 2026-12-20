@@ -75,6 +75,84 @@ const settingsPanels = [
 ];
 let activeTab;
 let activeSettingsTab = 'general';
+let currentSiteHost = '';
+let blockedHosts = [];
+let pausedHosts = [];
+
+const siteAccessBar = document.getElementById('siteAccessBar');
+const siteAccessLabel = document.getElementById('siteAccessLabel');
+const siteAccessBadge = document.getElementById('siteAccessBadge');
+const siteAccessActiveActions = document.getElementById('siteAccessActiveActions');
+const siteAccessBlockedActions = document.getElementById('siteAccessBlockedActions');
+const pauseSiteButton = document.getElementById('pauseSiteButton');
+const blockSiteButton = document.getElementById('blockSiteButton');
+const unblockSiteButton = document.getElementById('unblockSiteButton');
+const blockedSitesEmpty = document.getElementById('blockedSitesEmpty');
+const blockedSitesList = document.getElementById('blockedSitesList');
+
+function normalizeHost(urlString) {
+    if (!urlString) return '';
+    try {
+        const parsed = new URL(urlString);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+        return parsed.hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+}
+
+function renderSiteAccessUI() {
+    if (!currentSiteHost) {
+        siteAccessBar.hidden = true;
+    } else {
+        siteAccessBar.hidden = false;
+        const isPermanent = blockedHosts.includes(currentSiteHost);
+        const isPaused = pausedHosts.includes(currentSiteHost);
+        siteAccessLabel.innerHTML = '';
+        const strong = document.createElement('strong');
+        strong.textContent = currentSiteHost;
+        siteAccessLabel.appendChild(document.createTextNode('Site: '));
+        siteAccessLabel.appendChild(strong);
+
+        if (isPermanent) {
+            siteAccessBadge.hidden = false;
+            siteAccessBadge.textContent = 'Blocked';
+            siteAccessActiveActions.hidden = true;
+            siteAccessBlockedActions.hidden = false;
+        } else if (isPaused) {
+            siteAccessBadge.hidden = false;
+            siteAccessBadge.textContent = 'Paused';
+            siteAccessActiveActions.hidden = true;
+            siteAccessBlockedActions.hidden = false;
+        } else {
+            siteAccessBadge.hidden = true;
+            siteAccessActiveActions.hidden = false;
+            siteAccessBlockedActions.hidden = true;
+        }
+    }
+
+    blockedSitesList.replaceChildren();
+    blockedSitesEmpty.hidden = blockedHosts.length > 0;
+    blockedHosts.forEach((host) => {
+        const item = document.createElement('div');
+        item.className = 'blocked-site-item';
+        const name = document.createElement('span');
+        name.textContent = host;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'blocked-site-remove';
+        btn.textContent = 'Remove';
+        btn.addEventListener('click', async () => {
+            const next = blockedHosts.filter((h) => h !== host);
+            await writeStorage({ sidekickBlockedHosts: next }, chrome.storage.local);
+            blockedHosts = next;
+            renderSiteAccessUI();
+            showStatus(`Re-enabled Sidekick on ${host}.`, false, document.getElementById('settingsStatus'));
+        });
+        item.append(name, btn);
+        blockedSitesList.appendChild(item);
+    });
+}
 
 function showStatus(message, isError = false, target = globalStatus) {
     target.textContent = message;
@@ -300,6 +378,51 @@ document.getElementById('saveSettingsButton').addEventListener('click', async ()
     }
 });
 
+pauseSiteButton.addEventListener('click', async () => {
+    if (!currentSiteHost) return;
+    try {
+        const next = [...new Set([...pausedHosts, currentSiteHost])];
+        await writeStorage({ sidekickPausedHosts: next }, chrome.storage.session);
+        pausedHosts = next;
+        renderSiteAccessUI();
+        showStatus(`Sidekick paused on ${currentSiteHost} for this session.`);
+    } catch (error) {
+        showStatus(`Could not pause site: ${error.message}`, true);
+    }
+});
+
+blockSiteButton.addEventListener('click', async () => {
+    if (!currentSiteHost) return;
+    try {
+        const nextBlocked = [...new Set([...blockedHosts, currentSiteHost])];
+        const nextPaused = pausedHosts.filter((h) => h !== currentSiteHost);
+        await writeStorage({ sidekickBlockedHosts: nextBlocked }, chrome.storage.local);
+        await writeStorage({ sidekickPausedHosts: nextPaused }, chrome.storage.session);
+        blockedHosts = nextBlocked;
+        pausedHosts = nextPaused;
+        renderSiteAccessUI();
+        showStatus(`Sidekick permanently blocked on ${currentSiteHost}.`);
+    } catch (error) {
+        showStatus(`Could not block site: ${error.message}`, true);
+    }
+});
+
+unblockSiteButton.addEventListener('click', async () => {
+    if (!currentSiteHost) return;
+    try {
+        const nextBlocked = blockedHosts.filter((h) => h !== currentSiteHost);
+        const nextPaused = pausedHosts.filter((h) => h !== currentSiteHost);
+        await writeStorage({ sidekickBlockedHosts: nextBlocked }, chrome.storage.local);
+        await writeStorage({ sidekickPausedHosts: nextPaused }, chrome.storage.session);
+        blockedHosts = nextBlocked;
+        pausedHosts = nextPaused;
+        renderSiteAccessUI();
+        showStatus(`Sidekick re-enabled on ${currentSiteHost}.`);
+    } catch (error) {
+        showStatus(`Could not re-enable site: ${error.message}`, true);
+    }
+});
+
 cheatModeToggle.addEventListener('click', async () => {
     const enabled = cheatModeToggle.getAttribute('aria-pressed') !== 'true';
     cheatModeToggle.disabled = true;
@@ -340,12 +463,17 @@ async function initializePopup() {
                 'anthropicApiKey',
                 'anthropicModel',
                 'sidekickCustomInstructions',
-                'sidekickSelectionModeEnabled'
+                'sidekickSelectionModeEnabled',
+                'sidekickBlockedHosts'
             ]),
-            readStorage(['docsenseCheatModeEnabled'], chrome.storage.session)
+            readStorage(['docsenseCheatModeEnabled', 'sidekickPausedHosts'], chrome.storage.session)
         ]);
 
         activeTab = tabs[0];
+        currentSiteHost = normalizeHost(activeTab?.url || '');
+        blockedHosts = Array.isArray(settings.sidekickBlockedHosts) ? settings.sidekickBlockedHosts : [];
+        pausedHosts = Array.isArray(sessionSettings.sidekickPausedHosts) ? sessionSettings.sidekickPausedHosts : [];
+        renderSiteAccessUI();
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
         setCheatModeButton(sessionSettings.docsenseCheatModeEnabled === true);
         customInstructions.value = settings.sidekickCustomInstructions || '';
@@ -373,6 +501,12 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
         if (changes.docsenseCheatModeEnabled) {
             setCheatModeButton(changes.docsenseCheatModeEnabled.newValue === true);
         }
+        if (changes.sidekickPausedHosts) {
+            pausedHosts = Array.isArray(changes.sidekickPausedHosts.newValue)
+                ? changes.sidekickPausedHosts.newValue
+                : [];
+            renderSiteAccessUI();
+        }
         return;
     }
 
@@ -380,6 +514,12 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
     if (changes.sidekickSelectionModeEnabled) {
         setSelectionButton(changes.sidekickSelectionModeEnabled.newValue === true);
+    }
+    if (changes.sidekickBlockedHosts) {
+        blockedHosts = Array.isArray(changes.sidekickBlockedHosts.newValue)
+            ? changes.sidekickBlockedHosts.newValue
+            : [];
+        renderSiteAccessUI();
     }
 });
 

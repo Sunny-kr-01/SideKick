@@ -10,6 +10,90 @@ const askConversation = [];
 const MAX_PASTED_TRANSCRIPT_LENGTH = 20000;
 const globalStatus = document.getElementById('globalStatus');
 const currentPageLabel = document.getElementById('currentPageLabel');
+const blockedPageBanner = document.getElementById('blockedPageBanner');
+const blockedBannerTitle = document.getElementById('blockedBannerTitle');
+const blockedBannerText = document.getElementById('blockedBannerText');
+const unblockFromSidebarButton = document.getElementById('unblockFromSidebarButton');
+let blockedHosts = [];
+let pausedHosts = [];
+let isCurrentSiteBlocked = false;
+
+function normalizeSiteHost(urlString) {
+    if (!urlString) return '';
+    try {
+        const parsed = new URL(urlString);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+        return parsed.hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+}
+
+function updateBlockedPageUI() {
+    const host = normalizeSiteHost(activePageUrl || activeTab?.url || '');
+    const isPermanent = Boolean(host && blockedHosts.includes(host));
+    const isPaused = Boolean(host && pausedHosts.includes(host));
+    isCurrentSiteBlocked = isPermanent || isPaused;
+
+    const askForm = document.getElementById('askForm');
+    const askResult = document.getElementById('askResult');
+    if (isCurrentSiteBlocked) {
+        blockedPageBanner.hidden = false;
+        askForm.hidden = true;
+        askResult.hidden = true;
+        blockedBannerTitle.textContent = isPermanent
+            ? 'You blocked Sidekick on this page'
+            : 'Sidekick is paused on this page';
+        blockedBannerText.textContent = isPermanent
+            ? `Sidekick is permanently blocked on ${host}. No buttons are injected and nothing is read from this page.`
+            : `Sidekick is paused on ${host} for this session. No buttons are injected and nothing is read from this page.`;
+    } else {
+        blockedPageBanner.hidden = true;
+        askForm.hidden = false;
+        askResult.hidden = false;
+    }
+}
+
+unblockFromSidebarButton?.addEventListener('click', () => {
+    const host = normalizeSiteHost(activePageUrl || activeTab?.url || '');
+    if (!host) return;
+    const nextBlocked = blockedHosts.filter((h) => h !== host);
+    const nextPaused = pausedHosts.filter((h) => h !== host);
+    chrome.storage.local.set({ sidekickBlockedHosts: nextBlocked });
+    chrome.storage.session.set({ sidekickPausedHosts: nextPaused });
+    blockedHosts = nextBlocked;
+    pausedHosts = nextPaused;
+    updateBlockedPageUI();
+    showStatus(`Sidekick re-enabled on ${host}.`);
+});
+
+function loadSiteBlockLists() {
+    chrome.storage.local.get(['sidekickBlockedHosts'], (localRes) => {
+        blockedHosts = Array.isArray(localRes?.sidekickBlockedHosts) ? localRes.sidekickBlockedHosts : [];
+        updateBlockedPageUI();
+    });
+    chrome.storage.session.get(['sidekickPausedHosts'], (sessionRes) => {
+        pausedHosts = Array.isArray(sessionRes?.sidekickPausedHosts) ? sessionRes.sidekickPausedHosts : [];
+        updateBlockedPageUI();
+    });
+}
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes.sidekickBlockedHosts) {
+        blockedHosts = Array.isArray(changes.sidekickBlockedHosts.newValue)
+            ? changes.sidekickBlockedHosts.newValue
+            : [];
+        updateBlockedPageUI();
+    }
+    if (areaName === 'session' && changes.sidekickPausedHosts) {
+        pausedHosts = Array.isArray(changes.sidekickPausedHosts.newValue)
+            ? changes.sidekickPausedHosts.newValue
+            : [];
+        updateBlockedPageUI();
+    }
+});
+
+loadSiteBlockLists();
 
 function showStatus(message, isError = false, target = globalStatus) {
     target.textContent = message;
@@ -62,6 +146,7 @@ function setActiveTab(tab, forceReset = false) {
     }
 
     updateCurrentPageLabel(tab);
+    updateBlockedPageUI();
 }
 
 function queryActiveTab() {
@@ -1053,6 +1138,10 @@ document.getElementById('askForm').addEventListener('submit', (event) => {
 });
 
 async function submitChatQuestion() {
+    if (isCurrentSiteBlocked) {
+        showStatus('Sidekick is blocked on this page. Re-enable it to ask questions.', true);
+        return;
+    }
     const input = document.getElementById('askInput');
     const result = document.getElementById('askResult');
     const button = document.getElementById('askButton');

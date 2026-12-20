@@ -162,6 +162,19 @@
     .status { min-height: 18px; margin-top: 10px; color: #b9b9c5; font-size: 12px; }
     .status:empty { display: none; }
     .status.error { color: #ff9a9a; }
+    .blocked-banner {
+      margin: 18px 0;
+      padding: 18px 16px;
+      border: 1px solid #5b3b3f;
+      border-radius: 12px;
+      background: #251d20;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .blocked-banner h2 { margin: 0; font-size: 16px; color: #ffcccc; }
+    .blocked-banner p { margin: 0; font-size: 13px; color: #d0bcc0; line-height: 1.5; }
+    .blocked-banner .primary-button { width: fit-content; }
   </style>
 </head>
 <body>
@@ -179,6 +192,11 @@
       <h1>Ask AI</h1>
       <p>Ask a question about the current webpage.</p>
       <p class="current-page" id="currentPageLabel" title="Current browser tab" aria-live="polite">Checking current tab...</p>
+      <div class="blocked-banner" id="blockedPageBanner" hidden>
+        <h2 id="blockedBannerTitle">You blocked Sidekick on this page</h2>
+        <p id="blockedBannerText">Sidekick is disabled on this site. No buttons are injected and nothing is read from this page.</p>
+        <button class="primary-button" id="unblockFromSidebarButton" type="button">Re-enable Sidekick</button>
+      </div>
       <div class="chat-history" id="askResult" role="log" aria-live="polite"></div>
       <form id="askForm" class="ask-form">
         <label class="field" for="askInput">

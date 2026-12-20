@@ -92,6 +92,19 @@
         '/4X/CHiJnCYdPeXsT16UCZN6S9uSL5hXj2deN4F55RjmxcOZp77HPLoz2f7egm73rEIRL7lhSn2hugihyti/7z8YG5yEUNUq' +
         'CdmuvlBvNRX0XmNBfesIS1c/YQsWIq/6f+l/VCtEIQpRiEIUohCFKEQhClGIZ8X/AMAkJqAfD6HeAAAAAElFTkSuQmCC';
 
+    const currentSiteHost = (() => {
+        try {
+            return window.location.hostname.toLowerCase().replace(/^www\./, '');
+        } catch {
+            return '';
+        }
+    })();
+
+    let siteBlocked = false;
+    let sidekickStarted = false;
+    let dynamicObserver = null;
+    let dynamicRefreshTimeout = null;
+
     let selectionMode = false;
     let cheatModeEnabled = false;
 
@@ -99,7 +112,37 @@
     let lastPrefetchedVideoId = '';
     const cachedTranscriptsByVideoId = new Map();
 
+    function isHostInList(list) {
+        return Boolean(currentSiteHost && Array.isArray(list) && list.includes(currentSiteHost));
+    }
+
+    function teardownSidekickUI() {
+        siteBlocked = true;
+        clearTimeout(dynamicRefreshTimeout);
+        dynamicRefreshTimeout = null;
+        if (dynamicObserver) {
+            dynamicObserver.disconnect();
+            dynamicObserver = null;
+        }
+        document.querySelectorAll(
+            '.docsense-heading-button, .docsense-content-explain-button, ' +
+            '.docsense-code-explain-button, .docsense-selection-actions, .docsense-popup, ' +
+            '#docsense-answer-dot, #docsense-inline-answer, ' +
+            '#docsense-cheat-mode-style, #docsense-response-style, #docsense-dot-style'
+        ).forEach((el) => el.remove());
+        // Unwrap any code wrappers injected by Sidekick.
+        document.querySelectorAll('.docsense-code-wrapper').forEach((wrapper) => {
+            const parent = wrapper.parentNode;
+            if (!parent) return;
+            while (wrapper.firstChild) {
+                parent.insertBefore(wrapper.firstChild, wrapper);
+            }
+            wrapper.remove();
+        });
+    }
+
     function scheduleYouTubeTranscriptPrefetch() {
+        if (siteBlocked) return;
         const yt = window.SidekickExtraction?.youtube;
         if (!yt?.isYouTubePage()) return;
         const videoId = yt.extractVideoId();
@@ -149,22 +192,62 @@
         }
     );
 
+    function checkAndApplyBlockState() {
+        chrome.storage.local.get(['sidekickBlockedHosts'], (localRes) => {
+            chrome.storage.session.get(['sidekickPausedHosts'], (sessionRes) => {
+                const blocked = isHostInList(localRes?.sidekickBlockedHosts) ||
+                    isHostInList(sessionRes?.sidekickPausedHosts);
+                if (blocked) {
+                    teardownSidekickUI();
+                } else if (siteBlocked || !sidekickStarted) {
+                    siteBlocked = false;
+                    if (!sidekickStarted) {
+                        sidekickStarted = true;
+                        initializeDocsense();
+                        scheduleYouTubeTranscriptPrefetch();
+                    } else {
+                        refreshPageContent();
+                        initializeDynamicPageContent();
+                        applyCheatMode();
+                    }
+                }
+            });
+        });
+    }
+
     chrome.storage.onChanged.addListener((changes, areaName) => {
         if (areaName === 'session') {
+            if (changes.sidekickPausedHosts) {
+                checkAndApplyBlockState();
+                return;
+            }
             if (changes.docsenseCheatModeEnabled) {
                 cheatModeEnabled =
                     changes.docsenseCheatModeEnabled.newValue === true;
-                applyCheatMode();
+                if (!siteBlocked) {
+                    applyCheatMode();
+                }
             }
             return;
         }
 
         if (areaName !== 'local') return;
 
+        if (changes.sidekickBlockedHosts) {
+            checkAndApplyBlockState();
+            return;
+        }
+
         if (changes.sidekickSelectionModeEnabled) {
             selectionMode =
                 changes.sidekickSelectionModeEnabled.newValue === true;
+            if (!selectionMode) {
+                document.querySelectorAll('.docsense-selection-actions')
+                    .forEach((el) => el.remove());
+            }
         }
+
+        if (siteBlocked) return;
 
         if (changes.sidekickLastSelection) {
             capturedSelection =
@@ -173,6 +256,10 @@
     });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (siteBlocked) {
+        sendResponse({ error: 'Sidekick is blocked on this site.' });
+        return false;
+    }
     if (message?.type === 'GET_PAGE_CONTEXT') {
         try {
             const yt = window.SidekickExtraction.youtube;
@@ -1861,7 +1948,7 @@ function initializeSelectionMode() {
     window.sidekickSelectionCaptureInitialized = true;
 
     document.addEventListener('mouseup', (event) => {
-        if (!selectionMode) {
+        if (siteBlocked || !selectionMode) {
             return;
         }
 
@@ -2314,7 +2401,7 @@ function applyCheatMode() {
 }
 
 document.addEventListener('mouseup', (event) => {
-    if (!cheatModeEnabled) return;
+    if (siteBlocked || !cheatModeEnabled) return;
 
     // Ignore selections made inside Sidekick UI.
     if (event.target instanceof Element &&
@@ -2531,8 +2618,13 @@ function containsInjectableContent(node) {
 }
 
 function initializeDynamicPageContent() {
-    let refreshTimeout;
+    if (siteBlocked) return;
+    if (dynamicObserver) {
+        dynamicObserver.disconnect();
+        dynamicObserver = null;
+    }
     const observer = new MutationObserver((mutations) => {
+        if (siteBlocked) return;
         const hasContentChanges = mutations.some((mutation) => {
             const removedInjection = [...mutation.removedNodes].some(node =>
                 node instanceof Element &&
@@ -2566,10 +2658,13 @@ function initializeDynamicPageContent() {
 
         if (!hasContentChanges) return;
 
-        clearTimeout(refreshTimeout);
-        refreshTimeout = setTimeout(refreshPageContent, isYouTubePage() ? 450 : 180);
+        clearTimeout(dynamicRefreshTimeout);
+        dynamicRefreshTimeout = setTimeout(() => {
+            if (!siteBlocked) refreshPageContent();
+        }, isYouTubePage() ? 450 : 180);
     });
 
+    dynamicObserver = observer;
     observer.observe(document.documentElement, {
         childList: true,
         characterData: true,
@@ -2577,5 +2672,17 @@ function initializeDynamicPageContent() {
     });
 }
 
-initializeDocsense();
+// Only initialize on sites the user has not blocked or paused.
+chrome.storage.local.get(['sidekickBlockedHosts'], (localRes) => {
+    chrome.storage.session.get(['sidekickPausedHosts'], (sessionRes) => {
+        const blocked = isHostInList(localRes?.sidekickBlockedHosts) ||
+            isHostInList(sessionRes?.sidekickPausedHosts);
+        if (blocked) {
+            siteBlocked = true;
+            return;
+        }
+        sidekickStarted = true;
+        initializeDocsense();
+    });
+});
 })();

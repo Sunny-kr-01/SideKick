@@ -213,6 +213,58 @@
     .nav-button[aria-pressed="true"] .nav-icon { background: #595fae; color: #fff; }
     .nav-button svg { width: 21px; height: 21px; }
     .nav-button .cheat-mode-icon { width: 24px; height: 24px; object-fit: contain; }
+    .site-access {
+      padding: 10px 18px;
+      border-top: 1px solid #34353d;
+      background: #1d1f26;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .site-access-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .site-access-label { font-size: 11px; color: #b7b8c2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .site-access-label strong { color: #f0f0f5; }
+    .site-access-badge { font-size: 11px; color: #ff9a9a; font-weight: 600; white-space: nowrap; }
+    .site-access-actions { display: flex; gap: 6px; }
+    .site-access-btn {
+      flex: 1;
+      padding: 6px 8px;
+      border: 1px solid #3b3d48;
+      border-radius: 7px;
+      background: #282a34;
+      color: #e4e5ec;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .site-access-btn:hover { background: #343746; }
+    .site-access-btn.danger { border-color: #6b3b3b; color: #ffb3b3; }
+    .site-access-btn.danger:hover { background: #3f282b; }
+    .site-access-btn.enable { border-color: #5b60bd; background: #363a62; color: #fff; }
+    .site-access-btn.enable:hover { background: #464b7d; }
+    .blocked-sites-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #34353d; }
+    .blocked-sites-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .blocked-site-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: #22242c;
+      font-size: 12px;
+      color: #d9dae2;
+    }
+    .blocked-site-remove {
+      padding: 3px 8px;
+      border: 1px solid #454752;
+      border-radius: 6px;
+      background: transparent;
+      color: #ffb3b3;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .blocked-site-remove:hover { background: #3f282b; }
   </style>
 </head>
 <body>
@@ -277,6 +329,11 @@
           <button class="primary-button" id="saveSettingsButton" type="button">Save settings</button>
         </div>
         <div class="status" id="settingsStatus" role="status" aria-live="polite"></div>
+        <div class="blocked-sites-section" id="blockedSitesSection">
+          <span class="provider-label">Blocked sites</span>
+          <p id="blockedSitesEmpty" style="font-size:11px;color:#8c8e9c">No permanently blocked sites.</p>
+          <div class="blocked-sites-list" id="blockedSitesList"></div>
+        </div>
       </section>
       <section class="settings-panel settings-profile" id="profileSettingsPanel" role="tabpanel" aria-labelledby="profileSettingsTab" hidden>
         <h2>Profile</h2>
@@ -286,6 +343,19 @@
   </main>
 
   <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
+  <div class="site-access" id="siteAccessBar" hidden>
+    <div class="site-access-row">
+      <span class="site-access-label" id="siteAccessLabel">This site</span>
+      <span class="site-access-badge" id="siteAccessBadge" hidden></span>
+    </div>
+    <div class="site-access-actions" id="siteAccessActiveActions">
+      <button class="site-access-btn" id="pauseSiteButton" type="button">Not this time</button>
+      <button class="site-access-btn danger" id="blockSiteButton" type="button">Never on this site</button>
+    </div>
+    <div class="site-access-actions" id="siteAccessBlockedActions" hidden>
+      <button class="site-access-btn enable" id="unblockSiteButton" type="button">Re-enable on this site</button>
+    </div>
+  </div>
   <nav class="nav" aria-label="Main navigation">
     <button class="nav-button" id="selectToggle" type="button" aria-pressed="false" title="Toggle selection capture">
       <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 3 14 12-7 .5L9 22 5 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>

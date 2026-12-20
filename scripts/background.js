@@ -1900,6 +1900,31 @@ async function collectAllFramesLiveContext(tabId) {
     return liveContext;
 }
 
+function normalizeSiteHost(urlString) {
+    if (!urlString) return '';
+    try {
+        const parsed = new URL(urlString);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+        return parsed.hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+}
+
+async function isHostBlockedForUrl(urlString) {
+    const host = normalizeSiteHost(urlString);
+    if (!host) return { blocked: false, reason: null, host: '' };
+    const [localData, sessionData] = await Promise.all([
+        new Promise((resolve) => chrome.storage.local.get(['sidekickBlockedHosts'], (r) => resolve(r || {}))),
+        new Promise((resolve) => chrome.storage.session.get(['sidekickPausedHosts'], (r) => resolve(r || {})))
+    ]);
+    const blockedHosts = Array.isArray(localData.sidekickBlockedHosts) ? localData.sidekickBlockedHosts : [];
+    const pausedHosts = Array.isArray(sessionData.sidekickPausedHosts) ? sessionData.sidekickPausedHosts : [];
+    if (blockedHosts.includes(host)) return { blocked: true, reason: 'permanent', host };
+    if (pausedHosts.includes(host)) return { blocked: true, reason: 'session', host };
+    return { blocked: false, reason: null, host };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'REINJECT_CONTENT_SCRIPTS') {
         const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
@@ -1912,9 +1937,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'Invalid tab ID.' });
             return false;
         }
-        chrome.tabs.get(tabId, (tab) => {
+        chrome.tabs.get(tabId, async (tab) => {
             if (chrome.runtime.lastError || !tab?.url || !/^https?:/i.test(tab.url)) {
                 sendResponse({ ok: false, error: 'Tab cannot accept content scripts.' });
+                return;
+            }
+            const status = await isHostBlockedForUrl(tab.url);
+            if (status.blocked) {
+                sendResponse({ ok: false, error: 'Sidekick is blocked on this site.' });
                 return;
             }
             const files = chrome.runtime.getManifest().content_scripts?.[0]?.js || [];
@@ -1974,12 +2004,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             return false;
         }
 
-        collectAllFramesLiveContext(tabId)
-            .then(liveContext => sendResponse({ liveContext }))
-            .catch(error => {
-                console.warn('[Sidekick] Live context extraction failed:', error);
-                sendResponse({ liveContext: null, error: error?.message || 'Live context extraction failed.' });
-            });
+        chrome.tabs.get(tabId, async (tab) => {
+            const status = await isHostBlockedForUrl(tab?.url || sender.url || '');
+            if (status.blocked) {
+                sendResponse({ liveContext: null, error: 'Sidekick is blocked on this site.' });
+                return;
+            }
+            collectAllFramesLiveContext(tabId)
+                .then(liveContext => sendResponse({ liveContext }))
+                .catch(error => {
+                    console.warn('[Sidekick] Live context extraction failed:', error);
+                    sendResponse({ liveContext: null, error: error?.message || 'Live context extraction failed.' });
+                });
+        });
         return true;
     }
 
