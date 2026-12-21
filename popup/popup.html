@@ -179,15 +179,16 @@
     .status:empty { display: none; }
     .status.error { color: #ff9a9a; }
     .nav {
-      flex: 0 0 86px;
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      padding: 8px 7px 10px;
+      flex: 0 0 80px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: start;
+      gap: 4px;
+      padding: 10px 10px 10px;
       border-top: 1px solid #34353d;
     }
     .nav-button {
-      min-width: 58px;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -196,12 +197,14 @@
       border: 0;
       background: transparent;
       color: #b7b8c2;
-      font-size: 11px;
+      font-size: 10.5px;
+      line-height: 1.2;
+      text-align: center;
       cursor: pointer;
     }
     .nav-icon {
-      width: 44px;
-      height: 44px;
+      width: 38px;
+      height: 38px;
       display: grid;
       place-items: center;
       border-radius: 50%;
@@ -211,37 +214,45 @@
     }
     .nav-button[aria-current="page"] .nav-icon { background: #454967; color: #fff; }
     .nav-button[aria-pressed="true"] .nav-icon { background: #595fae; color: #fff; }
-    .nav-button svg { width: 21px; height: 21px; }
-    .nav-button .cheat-mode-icon { width: 24px; height: 24px; object-fit: contain; }
-    .site-access {
-      padding: 10px 18px;
-      border-top: 1px solid #34353d;
-      background: #1d1f26;
+    .nav-button.restrict-button[aria-pressed="true"] .nav-icon { background: #7f2f37; color: #ffd4d4; }
+    .nav-button svg { width: 18px; height: 18px; }
+    .nav-button .cheat-mode-icon { width: 20px; height: 20px; object-fit: contain; }
+    .restrict-menu {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      padding: 0 12px;
+      margin-left: auto;
+      width: 210px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
+      background: #1d1f26;
+      border-left: 1px solid #34353d;
+      border-top: 1px solid transparent;
+      transition: max-height .2s ease, opacity .18s ease, padding .2s ease, border-color .2s ease;
     }
-    .site-access-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .site-access-label { font-size: 11px; color: #b7b8c2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .site-access-label strong { color: #f0f0f5; }
-    .site-access-badge { font-size: 11px; color: #ff9a9a; font-weight: 600; white-space: nowrap; }
-    .site-access-actions { display: flex; gap: 6px; }
-    .site-access-btn {
-      flex: 1;
-      padding: 6px 8px;
+    .restrict-menu.open {
+      max-height: 110px;
+      opacity: 1;
+      padding: 10px 12px;
+      border-top-color: #34353d;
+    }
+    .restrict-menu-item {
+      width: 100%;
+      padding: 7px 10px;
       border: 1px solid #3b3d48;
       border-radius: 7px;
       background: #282a34;
       color: #e4e5ec;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 550;
+      text-align: left;
       cursor: pointer;
     }
-    .site-access-btn:hover { background: #343746; }
-    .site-access-btn.danger { border-color: #6b3b3b; color: #ffb3b3; }
-    .site-access-btn.danger:hover { background: #3f282b; }
-    .site-access-btn.enable { border-color: #5b60bd; background: #363a62; color: #fff; }
-    .site-access-btn.enable:hover { background: #464b7d; }
+    .restrict-menu-item:hover { background: #343746; }
+    .restrict-menu-item.danger { border-color: #6b3b3b; color: #ffb3b3; }
+    .restrict-menu-item.danger:hover { background: #3f282b; }
     .blocked-sites-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #34353d; }
     .blocked-sites-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
     .blocked-site-item {
@@ -343,23 +354,10 @@
   </main>
 
   <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
-  <div class="site-access" id="siteAccessBar" hidden>
-    <div class="site-access-row">
-      <span class="site-access-label" id="siteAccessLabel">This site</span>
-      <span class="site-access-badge" id="siteAccessBadge" hidden></span>
-    </div>
-    <div class="site-access-actions" id="siteAccessActiveActions">
-      <button class="site-access-btn" id="pauseSiteButton" type="button">Not this time</button>
-      <button class="site-access-btn danger" id="blockSiteButton" type="button">Never on this site</button>
-    </div>
-    <div class="site-access-actions" id="siteAccessBlockedActions" hidden>
-      <button class="site-access-btn enable" id="unblockSiteButton" type="button">Re-enable on this site</button>
-    </div>
-  </div>
   <nav class="nav" aria-label="Main navigation">
-    <button class="nav-button" id="selectToggle" type="button" aria-pressed="false" title="Toggle selection capture">
+    <button class="nav-button" id="selectToggle" type="button" aria-pressed="false" title="Toggle selection mode">
       <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 3 14 12-7 .5L9 22 5 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
-      <span>Select</span>
+      <span>Selection Mode</span>
     </button>
     <button class="nav-button" id="openAskAi" type="button" aria-label="Open Ask AI side panel">
       <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-12.3 7.6L4 20l.9-3.3A8.5 8.5 0 1 1 20 11.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
@@ -369,7 +367,15 @@
       <span class="nav-icon"><img class="cheat-mode-icon" src="../images/Incognito.png" alt=""></span>
       <span>Cheat Mode</span>
     </button>
+    <button class="nav-button restrict-button" id="restrictToggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="restrictMenu" title="Restrict Sidekick on this site">
+      <span class="nav-icon" id="restrictIcon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      <span id="restrictLabel">Restrict</span>
+    </button>
   </nav>
+  <div class="restrict-menu" id="restrictMenu" role="menu" aria-hidden="true">
+    <button class="restrict-menu-item" id="pauseSiteButton" type="button" role="menuitem">Restrict this time</button>
+    <button class="restrict-menu-item danger" id="blockSiteButton" type="button" role="menuitem">Never use on this site</button>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -128,7 +128,7 @@
             '.docsense-heading-button, .docsense-content-explain-button, ' +
             '.docsense-code-explain-button, .docsense-selection-actions, .docsense-popup, ' +
             '#docsense-answer-dot, #docsense-inline-answer, ' +
-            '#docsense-cheat-mode-style, #docsense-response-style, #docsense-dot-style'
+            '#docsense-cheat-mode-style, #docsense-response-styles, #docsense-dot-style'
         ).forEach((el) => el.remove());
         // Unwrap any code wrappers injected by Sidekick.
         document.querySelectorAll('.docsense-code-wrapper').forEach((wrapper) => {
@@ -396,10 +396,7 @@ function styleInjectedButton(button) {
 
     button.style.cursor = 'pointer';
 
-    button.style.setProperty('opacity', '1', 'important');
-    button.style.setProperty('pointer-events', 'auto', 'important');
-
-    button.style.transition = '0.2s ease';
+    button.style.transition = 'opacity 0.16s ease';
 
     button.style.position = 'relative';
 
@@ -1444,6 +1441,7 @@ function removeTranscriptInjectedButtons() {
 function injectHeadingButtons(sections) {
     sections.forEach((sectionData) => {
         const headingElement = sectionData.element;
+        if (!['H1', 'H2'].includes(headingElement?.tagName)) return;
         if (isYouTubeTranscriptContent(headingElement)) return;
 
         if (
@@ -2208,13 +2206,24 @@ function addDocsenseResponseStyles() {
 
     style.textContent = `
         .docsense-heading-button,
-        .docsense-code-explain-button,
-        .docsense-content-explain-button {
-            opacity: 1 !important;
+        .docsense-code-explain-button {
+            opacity: 0 !important;
             display: inline-block !important;
             visibility: visible !important;
+            pointer-events: none !important;
+            transition: opacity 0.16s ease !important;
+        }
+
+        h1:hover > .docsense-heading-button,
+        h2:hover > .docsense-heading-button,
+        h1:focus-within > .docsense-heading-button,
+        h2:focus-within > .docsense-heading-button,
+        .docsense-heading-button:hover,
+        .docsense-code-wrapper:hover > .docsense-code-explain-button,
+        .docsense-code-wrapper:focus-within > .docsense-code-explain-button,
+        .docsense-code-explain-button:hover {
+            opacity: 1 !important;
             pointer-events: auto !important;
-            transition: none !important;
         }
 
         .docsense-response,
@@ -2583,12 +2592,10 @@ function refreshPageContent() {
     removeTranscriptInjectedButtons();
     const extraction = window.SidekickExtraction.page.extractPageForContent();
 
+    // Keep full DOM extraction for Sidekick context; only inject UI buttons on H1, H2, and code blocks.
     window.docsenseData = extraction.data;
     injectHeadingButtons(extraction.sections);
-    injectParagraphButtons(extraction.paragraphs);
-    injectListButtons();
     injectCodeButtons(extraction.codeBlocks);
-    makeInjectedButtonsAlwaysVisible();
 }
 
 function makeInjectedButtonsAlwaysVisible() {
@@ -2613,7 +2620,7 @@ function containsInjectableContent(node) {
         return false;
     }
 
-    const selector = 'h1, h2, h3, h4, h5, h6, p, ul, ol, pre';
+    const selector = 'h1, h2, pre';
     return node.matches(selector) || Boolean(node.querySelector(selector));
 }
 

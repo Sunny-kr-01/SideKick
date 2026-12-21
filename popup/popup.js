@@ -79,16 +79,17 @@ let currentSiteHost = '';
 let blockedHosts = [];
 let pausedHosts = [];
 
-const siteAccessBar = document.getElementById('siteAccessBar');
-const siteAccessLabel = document.getElementById('siteAccessLabel');
-const siteAccessBadge = document.getElementById('siteAccessBadge');
-const siteAccessActiveActions = document.getElementById('siteAccessActiveActions');
-const siteAccessBlockedActions = document.getElementById('siteAccessBlockedActions');
+const restrictToggle = document.getElementById('restrictToggle');
+const restrictIcon = document.getElementById('restrictIcon');
+const restrictLabel = document.getElementById('restrictLabel');
+const restrictMenu = document.getElementById('restrictMenu');
+let siteAccessMenuOpen = false;
 const pauseSiteButton = document.getElementById('pauseSiteButton');
 const blockSiteButton = document.getElementById('blockSiteButton');
-const unblockSiteButton = document.getElementById('unblockSiteButton');
 const blockedSitesEmpty = document.getElementById('blockedSitesEmpty');
 const blockedSitesList = document.getElementById('blockedSitesList');
+
+const RESTRICT_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
 function normalizeHost(urlString) {
     if (!urlString) return '';
@@ -103,32 +104,39 @@ function normalizeHost(urlString) {
 
 function renderSiteAccessUI() {
     if (!currentSiteHost) {
-        siteAccessBar.hidden = true;
+        siteAccessMenuOpen = false;
+        restrictMenu.classList.remove('open');
+        restrictMenu.setAttribute('aria-hidden', 'true');
+        restrictToggle.disabled = true;
+        restrictToggle.setAttribute('aria-pressed', 'false');
+        restrictToggle.setAttribute('aria-expanded', 'false');
+        restrictIcon.innerHTML = RESTRICT_ICON_SVG;
+        restrictLabel.textContent = 'Restrict';
+        restrictToggle.title = 'Unavailable on this page';
     } else {
-        siteAccessBar.hidden = false;
+        restrictToggle.disabled = false;
         const isPermanent = blockedHosts.includes(currentSiteHost);
         const isPaused = pausedHosts.includes(currentSiteHost);
-        siteAccessLabel.innerHTML = '';
-        const strong = document.createElement('strong');
-        strong.textContent = currentSiteHost;
-        siteAccessLabel.appendChild(document.createTextNode('Site: '));
-        siteAccessLabel.appendChild(strong);
+        const isRestricted = isPermanent || isPaused;
 
-        if (isPermanent) {
-            siteAccessBadge.hidden = false;
-            siteAccessBadge.textContent = 'Blocked';
-            siteAccessActiveActions.hidden = true;
-            siteAccessBlockedActions.hidden = false;
-        } else if (isPaused) {
-            siteAccessBadge.hidden = false;
-            siteAccessBadge.textContent = 'Paused';
-            siteAccessActiveActions.hidden = true;
-            siteAccessBlockedActions.hidden = false;
+        restrictToggle.setAttribute('aria-pressed', String(isRestricted));
+        if (isRestricted) {
+            siteAccessMenuOpen = false;
+            restrictIcon.innerHTML = RESTRICT_ICON_SVG;
+            restrictLabel.textContent = 'Re-enable';
+            restrictToggle.setAttribute('aria-expanded', 'false');
+            restrictToggle.title = isPermanent
+                ? `Re-enable Sidekick on ${currentSiteHost} (currently blocked)`
+                : `Re-enable Sidekick on ${currentSiteHost} (currently paused)`;
         } else {
-            siteAccessBadge.hidden = true;
-            siteAccessActiveActions.hidden = false;
-            siteAccessBlockedActions.hidden = true;
+            restrictIcon.innerHTML = RESTRICT_ICON_SVG;
+            restrictLabel.textContent = 'Restrict';
+            restrictToggle.setAttribute('aria-expanded', String(siteAccessMenuOpen));
+            restrictToggle.title = `Restrict Sidekick on ${currentSiteHost}`;
         }
+
+        restrictMenu.classList.toggle('open', !isRestricted && siteAccessMenuOpen);
+        restrictMenu.setAttribute('aria-hidden', String(!(!isRestricted && siteAccessMenuOpen)));
     }
 
     blockedSitesList.replaceChildren();
@@ -378,14 +386,39 @@ document.getElementById('saveSettingsButton').addEventListener('click', async ()
     }
 });
 
+restrictToggle.addEventListener('click', async () => {
+    if (!currentSiteHost) return;
+    const isRestricted = blockedHosts.includes(currentSiteHost) || pausedHosts.includes(currentSiteHost);
+    if (isRestricted) {
+        try {
+            const nextBlocked = blockedHosts.filter((h) => h !== currentSiteHost);
+            const nextPaused = pausedHosts.filter((h) => h !== currentSiteHost);
+            await writeStorage({ sidekickBlockedHosts: nextBlocked }, chrome.storage.local);
+            await writeStorage({ sidekickPausedHosts: nextPaused }, chrome.storage.session);
+            blockedHosts = nextBlocked;
+            pausedHosts = nextPaused;
+            siteAccessMenuOpen = false;
+            renderSiteAccessUI();
+            showStatus(`Sidekick re-enabled on ${currentSiteHost}.`);
+        } catch (error) {
+            showStatus(`Could not re-enable site: ${error.message}`, true);
+        }
+        return;
+    }
+
+    siteAccessMenuOpen = !siteAccessMenuOpen;
+    renderSiteAccessUI();
+});
+
 pauseSiteButton.addEventListener('click', async () => {
     if (!currentSiteHost) return;
     try {
         const next = [...new Set([...pausedHosts, currentSiteHost])];
         await writeStorage({ sidekickPausedHosts: next }, chrome.storage.session);
         pausedHosts = next;
+        siteAccessMenuOpen = false;
         renderSiteAccessUI();
-        showStatus(`Sidekick paused on ${currentSiteHost} for this session.`);
+        showStatus(`Sidekick restricted on ${currentSiteHost} for this session.`);
     } catch (error) {
         showStatus(`Could not pause site: ${error.message}`, true);
     }
@@ -400,26 +433,11 @@ blockSiteButton.addEventListener('click', async () => {
         await writeStorage({ sidekickPausedHosts: nextPaused }, chrome.storage.session);
         blockedHosts = nextBlocked;
         pausedHosts = nextPaused;
+        siteAccessMenuOpen = false;
         renderSiteAccessUI();
         showStatus(`Sidekick permanently blocked on ${currentSiteHost}.`);
     } catch (error) {
         showStatus(`Could not block site: ${error.message}`, true);
-    }
-});
-
-unblockSiteButton.addEventListener('click', async () => {
-    if (!currentSiteHost) return;
-    try {
-        const nextBlocked = blockedHosts.filter((h) => h !== currentSiteHost);
-        const nextPaused = pausedHosts.filter((h) => h !== currentSiteHost);
-        await writeStorage({ sidekickBlockedHosts: nextBlocked }, chrome.storage.local);
-        await writeStorage({ sidekickPausedHosts: nextPaused }, chrome.storage.session);
-        blockedHosts = nextBlocked;
-        pausedHosts = nextPaused;
-        renderSiteAccessUI();
-        showStatus(`Sidekick re-enabled on ${currentSiteHost}.`);
-    } catch (error) {
-        showStatus(`Could not re-enable site: ${error.message}`, true);
     }
 });
 
