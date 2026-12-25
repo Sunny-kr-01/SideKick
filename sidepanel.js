@@ -14,50 +14,54 @@ const currentPageLabel = document.getElementById('currentPageLabel');
 const SIDEBAR_PROVIDERS = {
     gemini: {
         name: 'Gemini',
+        logo: 'https://tse4.mm.bing.net/th/id/OIP.umfUzNjKLT1bMF25L3QPoAHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3',
         defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            ['gemini-2.5-flash', 'Gemini 2.5 Flash'],
-            ['gemini-2.5-pro', 'Gemini 2.5 Pro'],
-            ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
-            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'],
-            ['gemini-3.6-flash', 'Gemini 3.6 Flash'],
-            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview']
+            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Free tier'],
+            ['gemini-3.5-flash', 'Gemini 3.5 Flash', 'Free tier'],
+            ['gemini-3.6-flash', 'Gemini 3.6 Flash', 'Free tier'],
+            ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Free tier (legacy)'],
+            ['gemini-2.5-pro', 'Gemini 2.5 Pro', 'Paid'],
+            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview', 'Paid']
         ]
     },
     openai: {
         name: 'ChatGPT',
+        logo: 'https://img.icons8.com/ios11/1200/chatgpt.jpg',
         defaultModel: 'gpt-4.1-mini',
         models: [
-            ['gpt-6.2-sol', 'GPT-6.2 Sol'],
-            ['gpt-6.2-astra', 'GPT-6.2 Astra'],
-            ['gpt-6.1-terra', 'GPT-6.1 Terra'],
-            ['gpt-6-luna', 'GPT-6 Luna'],
-            ['gpt-4.1', 'GPT-4.1'],
-            ['gpt-4.1-mini', 'GPT-4.1 mini'],
-            ['gpt-4.1-nano', 'GPT-4.1 nano'],
-            ['gpt-4o', 'GPT-4o'],
-            ['gpt-4o-mini', 'GPT-4o mini'],
-            ['o4-mini', 'o4-mini']
+            ['gpt-6-luna', 'GPT-6 Luna', 'Low-cost (paid API)'],
+            ['gpt-4.1-mini', 'GPT-4.1 mini', 'Low-cost (paid API)'],
+            ['gpt-4.1-nano', 'GPT-4.1 nano', 'Low-cost (paid API)'],
+            ['gpt-4o-mini', 'GPT-4o mini', 'Low-cost (paid API)'],
+            ['gpt-6.2-sol', 'GPT-6.2 Sol', 'Flagship (paid)'],
+            ['gpt-6.2-astra', 'GPT-6.2 Astra', 'Flagship (paid)'],
+            ['gpt-6.1-terra', 'GPT-6.1 Terra', 'Flagship (paid)'],
+            ['gpt-4.1', 'GPT-4.1', 'Flagship (paid)'],
+            ['gpt-4o', 'GPT-4o', 'Flagship (paid)'],
+            ['o4-mini', 'o4-mini', 'Flagship (paid)']
         ]
     },
     groq: {
         name: 'Groq',
-        defaultModel: 'llama-3.3-70b-versatile',
+        logo: 'https://images.seeklogo.com/logo-png/60/1/groq-icon-logo-png_seeklogo-605779.png',
+        defaultModel: 'openai/gpt-oss-120b',
         models: [
-            ['llama-3.3-70b-versatile', 'Llama 3.3 70B'],
-            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant'],
-            ['openai/gpt-oss-120b', 'GPT OSS 120B'],
-            ['openai/gpt-oss-20b', 'GPT OSS 20B'],
-            ['qwen/qwen3-32b', 'Qwen3 32B']
+            ['openai/gpt-oss-120b', 'GPT OSS 120B', 'Free tier'],
+            ['openai/gpt-oss-20b', 'GPT OSS 20B', 'Free tier'],
+            ['llama-3.3-70b-versatile', 'Llama 3.3 70B', 'Paid / Enterprise'],
+            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant', 'Paid / Enterprise'],
+            ['qwen/qwen3-32b', 'Qwen3 32B', 'Paid / Deprecated']
         ]
     },
     anthropic: {
         name: 'Claude',
+        logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Claude-ai-icon.svg/3840px-Claude-ai-icon.svg.png',
         defaultModel: 'claude-sonnet-4-5-20250929',
         models: [
-            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5'],
-            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5'],
-            ['claude-opus-4-1-20250805', 'Claude Opus 4.1']
+            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5', 'Lower-cost (paid)'],
+            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5', 'Flagship (paid)'],
+            ['claude-opus-4-1-20250805', 'Claude Opus 4.1', 'Flagship (paid)']
         ]
     }
 };
@@ -65,8 +69,14 @@ const SIDEBAR_PROVIDERS = {
 const providerSwitcher = document.getElementById('providerSwitcher');
 const providerTrigger = document.getElementById('providerTrigger');
 const providerOptionsTray = document.getElementById('providerOptionsTray');
+const activeProviderLogo = document.getElementById('activeProviderLogo');
 const activeProviderDot = document.getElementById('activeProviderDot');
 const activeProviderName = document.getElementById('activeProviderName');
+
+activeProviderLogo?.addEventListener('error', () => {
+    activeProviderLogo.hidden = true;
+    if (activeProviderDot) activeProviderDot.hidden = false;
+});
 const sidebarModelSelect = document.getElementById('sidebarModelSelect');
 const newChatButton = document.getElementById('newChatButton');
 const scrollBottomButton = document.getElementById('scrollBottomButton');
@@ -174,6 +184,11 @@ function renderProviderAndModelUI() {
 
     if (activeProviderDot) {
         activeProviderDot.className = `provider-dot ${provider}`;
+        activeProviderDot.hidden = Boolean(config.logo);
+    }
+    if (activeProviderLogo && config.logo) {
+        activeProviderLogo.src = config.logo;
+        activeProviderLogo.hidden = false;
     }
     if (activeProviderName) {
         activeProviderName.textContent = config.name;
@@ -190,6 +205,18 @@ function renderProviderAndModelUI() {
             btn.title = hasKey ? `Switch to ${info.name}` : `${info.name} (no API key saved in Settings)`;
             const dot = document.createElement('span');
             dot.className = `provider-dot ${id}`;
+            if (info.logo) {
+                const img = document.createElement('img');
+                img.className = 'provider-logo-img';
+                img.src = info.logo;
+                img.alt = '';
+                dot.hidden = true;
+                img.addEventListener('error', () => {
+                    img.hidden = true;
+                    dot.hidden = false;
+                });
+                btn.appendChild(img);
+            }
             const label = document.createElement('span');
             label.textContent = info.name;
             btn.append(dot, label);
@@ -212,19 +239,30 @@ function renderProviderAndModelUI() {
     if (sidebarModelSelect) {
         const savedModel = sidebarSettings[`${provider}Model`] || config.defaultModel;
         sidebarModelSelect.replaceChildren();
+        const groups = new Map();
         let found = false;
-        config.models.forEach(([value, label]) => {
+        config.models.forEach(([value, label, tier]) => {
+            const groupName = tier || 'Models';
+            if (!groups.has(groupName)) {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = groupName;
+                groups.set(groupName, optgroup);
+                sidebarModelSelect.appendChild(optgroup);
+            }
             const opt = document.createElement('option');
             opt.value = value;
             opt.textContent = label;
             if (value === savedModel) found = true;
-            sidebarModelSelect.appendChild(opt);
+            groups.get(groupName).appendChild(opt);
         });
         if (savedModel && !found) {
+            const customGroup = document.createElement('optgroup');
+            customGroup.label = 'Custom';
             const customOpt = document.createElement('option');
             customOpt.value = savedModel;
             customOpt.textContent = savedModel;
-            sidebarModelSelect.appendChild(customOpt);
+            customGroup.appendChild(customOpt);
+            sidebarModelSelect.appendChild(customGroup);
         }
         sidebarModelSelect.value = savedModel;
     }

@@ -26,12 +26,12 @@ const providers = {
         apiKeyUrl: 'https://aistudio.google.com/app/apikey',
         defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            ['gemini-2.5-flash', 'Gemini 2.5 Flash'],
-            ['gemini-2.5-pro', 'Gemini 2.5 Pro'],
-            ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
-            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite'],
-            ['gemini-3.6-flash', 'Gemini 3.6 Flash'],
-            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview']
+            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Free tier'],
+            ['gemini-3.5-flash', 'Gemini 3.5 Flash', 'Free tier'],
+            ['gemini-3.6-flash', 'Gemini 3.6 Flash', 'Free tier'],
+            ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Free tier (legacy)'],
+            ['gemini-2.5-pro', 'Gemini 2.5 Pro', 'Paid'],
+            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview', 'Paid']
         ]
     },
     openai: {
@@ -39,28 +39,28 @@ const providers = {
         apiKeyUrl: 'https://platform.openai.com/api-keys',
         defaultModel: 'gpt-4.1-mini',
         models: [
-            ['gpt-6.2-sol', 'GPT-6.2 Sol'],
-            ['gpt-6.2-astra', 'GPT-6.2 Astra'],
-            ['gpt-6.1-terra', 'GPT-6.1 Terra'],
-            ['gpt-6-luna', 'GPT-6 Luna'],
-            ['gpt-4.1', 'GPT-4.1'],
-            ['gpt-4.1-mini', 'GPT-4.1 mini'],
-            ['gpt-4.1-nano', 'GPT-4.1 nano'],
-            ['gpt-4o', 'GPT-4o'],
-            ['gpt-4o-mini', 'GPT-4o mini'],
-            ['o4-mini', 'o4-mini']
+            ['gpt-6-luna', 'GPT-6 Luna', 'Low-cost (paid API)'],
+            ['gpt-4.1-mini', 'GPT-4.1 mini', 'Low-cost (paid API)'],
+            ['gpt-4.1-nano', 'GPT-4.1 nano', 'Low-cost (paid API)'],
+            ['gpt-4o-mini', 'GPT-4o mini', 'Low-cost (paid API)'],
+            ['gpt-6.2-sol', 'GPT-6.2 Sol', 'Flagship (paid)'],
+            ['gpt-6.2-astra', 'GPT-6.2 Astra', 'Flagship (paid)'],
+            ['gpt-6.1-terra', 'GPT-6.1 Terra', 'Flagship (paid)'],
+            ['gpt-4.1', 'GPT-4.1', 'Flagship (paid)'],
+            ['gpt-4o', 'GPT-4o', 'Flagship (paid)'],
+            ['o4-mini', 'o4-mini', 'Flagship (paid)']
         ]
     },
     groq: {
         name: 'Groq',
         apiKeyUrl: 'https://console.groq.com/keys',
-        defaultModel: 'llama-3.3-70b-versatile',
+        defaultModel: 'openai/gpt-oss-120b',
         models: [
-            ['llama-3.3-70b-versatile', 'Llama 3.3 70B'],
-            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant'],
-            ['openai/gpt-oss-120b', 'GPT OSS 120B'],
-            ['openai/gpt-oss-20b', 'GPT OSS 20B'],
-            ['qwen/qwen3-32b', 'Qwen3 32B']
+            ['openai/gpt-oss-120b', 'GPT OSS 120B', 'Free tier'],
+            ['openai/gpt-oss-20b', 'GPT OSS 20B', 'Free tier'],
+            ['llama-3.3-70b-versatile', 'Llama 3.3 70B', 'Paid / Enterprise'],
+            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant', 'Paid / Enterprise'],
+            ['qwen/qwen3-32b', 'Qwen3 32B', 'Paid / Deprecated']
         ]
     },
     anthropic: {
@@ -68,9 +68,9 @@ const providers = {
         apiKeyUrl: 'https://console.anthropic.com/settings/keys',
         defaultModel: 'claude-sonnet-4-5-20250929',
         models: [
-            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5'],
-            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5'],
-            ['claude-opus-4-1-20250805', 'Claude Opus 4.1']
+            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5', 'Lower-cost (paid)'],
+            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5', 'Flagship (paid)'],
+            ['claude-opus-4-1-20250805', 'Claude Opus 4.1', 'Flagship (paid)']
         ]
     }
 };
@@ -275,11 +275,19 @@ function selectProvider(provider) {
     getApiKeyButton.textContent = `Get ${config.name} API key`;
 
     modelSelect.replaceChildren();
-    config.models.forEach(([value, label]) => {
+    const groups = new Map();
+    config.models.forEach(([value, label, tier]) => {
+        const groupName = tier || 'Models';
+        if (!groups.has(groupName)) {
+            const optgroup = document.createElement('optgroup');
+            optgroup.label = groupName;
+            groups.set(groupName, optgroup);
+            modelSelect.appendChild(optgroup);
+        }
         const option = document.createElement('option');
         option.value = value;
         option.textContent = label;
-        modelSelect.appendChild(option);
+        groups.get(groupName).appendChild(option);
     });
     const customOption = document.createElement('option');
     customOption.value = 'custom';

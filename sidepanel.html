@@ -122,6 +122,16 @@
       transform: rotate(180deg);
     }
 
+    .provider-logo-img {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      object-fit: contain;
+      padding: 1px;
+      flex-shrink: 0;
+      display: block;
+    }
     .provider-dot {
       width: 7px;
       height: 7px;
@@ -653,7 +663,8 @@
 
       <div class="provider-switcher" id="providerSwitcher">
         <button type="button" class="provider-trigger" id="providerTrigger" aria-expanded="false" aria-controls="providerOptionsTray" title="Switch AI provider">
-          <span class="provider-dot gemini" id="activeProviderDot"></span>
+          <img class="provider-logo-img" id="activeProviderLogo" src="https://tse4.mm.bing.net/th/id/OIP.umfUzNjKLT1bMF25L3QPoAHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3" alt="">
+          <span class="provider-dot gemini" id="activeProviderDot" hidden></span>
           <span id="activeProviderName">Gemini</span>
           <svg class="chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
