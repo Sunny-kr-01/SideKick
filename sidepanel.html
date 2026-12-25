@@ -9,161 +9,604 @@
     :root {
       color-scheme: dark;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #17181d;
-      color: #e8e8ec;
+      background: #14151a;
+      color: #f0f1f5;
     }
 
     * { box-sizing: border-box; }
 
     body {
       width: 100%;
-      min-width: 320px;
+      min-width: 300px;
       height: 100vh;
       margin: 0;
       display: flex;
       flex-direction: column;
-      background: #17181d;
+      background: #14151a;
+      color: #f0f1f5;
+      overflow: hidden;
     }
 
     button, input, select, textarea { font: inherit; }
     button { color: inherit; }
+    [hidden] { display: none !important; }
 
+    /* Slim dark scrollbars (no chunky OS chrome) */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #343742; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484c5c; }
+
+    /* Compact Header */
     .header {
-      height: 66px;
-      flex: 0 0 66px;
+      height: 52px;
+      flex: 0 0 52px;
       display: flex;
       align-items: center;
-      justify-content: flex-start;
-      padding: 0 18px;
-      border-bottom: 1px solid #34353d;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 12px;
+      border-bottom: 1px solid #262832;
+      background: #14151a;
+      position: relative;
+      z-index: 20;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 15px;
+      font-weight: 700;
+      flex-shrink: 0;
+      letter-spacing: -0.2px;
+    }
     .brand-mark {
-      width: 36px;
-      height: 36px;
+      width: 26px;
+      height: 26px;
       display: grid;
       place-items: center;
     }
-    .brand-mark img { width: 34px; height: 34px; object-fit: contain; transform: translateY(2px); }
+    .brand-mark img { width: 25px; height: 25px; object-fit: contain; transform: translateY(1px); }
 
+    /* Provider Switcher expanding right beside Sidekick */
+    .provider-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .provider-switcher::-webkit-scrollbar { display: none; }
+
+    .provider-trigger,
+    .provider-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 25px;
+      padding: 0 7px;
+      border: 1px solid #2f3240;
+      border-radius: 999px;
+      background: #1f212a;
+      color: #d7d9e3;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background .14s ease, border-color .14s ease, color .14s ease;
+    }
+    .provider-trigger:hover,
+    .provider-option:hover {
+      background: #2a2d3a;
+      border-color: #464a5e;
+      color: #fff;
+    }
+    .provider-trigger .chevron {
+      width: 11px;
+      height: 11px;
+      opacity: 0.7;
+      transition: transform .16s ease;
+    }
+    .provider-switcher.expanded .provider-trigger .chevron {
+      transform: rotate(180deg);
+    }
+
+    .provider-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .provider-dot.gemini { background: #6ea8ff; }
+    .provider-dot.openai { background: #34d399; }
+    .provider-dot.groq { background: #fb923c; }
+    .provider-dot.anthropic { background: #f59e0b; }
+
+    .provider-options-tray {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+      max-width: 0;
+      opacity: 0;
+      transition: max-width .22s ease, opacity .18s ease;
+    }
+    .provider-switcher.expanded .provider-options-tray {
+      max-width: 280px;
+      opacity: 1;
+    }
+    .brand-name {
+      max-width: 90px;
+      overflow: hidden;
+      white-space: nowrap;
+      transition: max-width .18s ease, opacity .14s ease;
+    }
+    .header:has(.provider-switcher.expanded) .brand-name {
+      max-width: 0;
+      opacity: 0;
+      margin-left: -7px;
+    }
+    .provider-trigger {
+      border-color: #7378df;
+      background: #282b45;
+      color: #fff;
+    }
+    .provider-option.active {
+      border-color: #7378df;
+      background: #2f3252;
+      color: #fff;
+    }
+    .provider-option.no-key {
+      opacity: 0.55;
+    }
+
+    .header-icon-btn {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #9da0b0;
+      cursor: pointer;
+    }
+    .header-icon-btn:hover { background: #232530; color: #fff; }
+    .header-icon-btn svg { width: 16px; height: 16px; }
+
+    /* Main spacious canvas */
     main {
       flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      overflow-y: auto;
-      padding: 16px 18px 14px;
+      overflow: hidden;
+      position: relative;
     }
-    [hidden] { display: none !important; }
-    h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.3px; }
-    p { margin: 0; color: #a4a5b1; line-height: 1.5; font-size: 13px; }
-    .current-page { margin-top: 6px; color: #858894; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .field { display: block; margin: 0 0 12px; }
-    .field span { display: block; margin-bottom: 6px; color: #b7b8c2; font-size: 12px; }
-    textarea {
-      width: 100%;
-      border: 1px solid #3b3d48;
-      border-radius: 10px;
-      outline: none;
-      background: #22242c;
-      color: #f0f0f3;
-      padding: 10px 12px;
+
+    #askView {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      padding: 0 14px 12px;
+      position: relative;
     }
-    textarea { min-height: 72px; resize: vertical; line-height: 1.5; }
-    textarea:focus { border-color: #8c8ff6; }
-    .primary-button {
-      min-height: 40px;
-      padding: 9px 14px;
-      border: 0;
-      border-radius: 10px;
-      background: #7378df;
-      color: #fff;
-      font-weight: 650;
-      cursor: pointer;
-    }
-    .primary-button:hover { background: #8589ed; }
-    .primary-button:disabled { opacity: .6; cursor: wait; }
-    #askView { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
     .chat-history {
       flex: 1;
       min-height: 0;
-      margin: 14px 0 10px;
+      padding: 12px 2px 14px;
       overflow-y: auto;
-      border-radius: 10px;
-      color: #e1e1e8;
-      font-size: 13px;
-      line-height: 1.6;
+      color: #f0f1f5;
+      font-size: 13.5px;
+      line-height: 1.65;
     }
-    .chat-message { margin: 0 0 10px; padding: 10px; border-radius: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .chat-message.user { margin-left: 24px; background: #343749; }
-    .chat-message.assistant { margin-right: 12px; background: #2b2d36; white-space: normal; }
-    .chat-message.assistant p { margin: 0 0 9px; line-height: 1.55; }
+
+    /* Subtle empty state when conversation is empty */
+    .chat-history:empty::before {
+      content: attr(data-empty-title);
+      display: block;
+      margin-top: 28vh;
+      text-align: center;
+      color: #7f8394;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0 20px;
+    }
+
+    /* User message: clean compact pill */
+    .chat-message {
+      margin: 0 0 14px;
+      overflow-wrap: anywhere;
+    }
+    .chat-message.user {
+      margin-left: 28px;
+      padding: 10px 13px;
+      border-radius: 14px 14px 4px 14px;
+      background: #272a36;
+      color: #f5f6fa;
+      white-space: pre-wrap;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    /* Assistant message: edge-to-edge Leo AI readability (no heavy grey box!) */
+    .chat-message.assistant {
+      margin: 0 0 18px;
+      padding: 2px 0;
+      background: transparent;
+      color: #ecedf2;
+      white-space: normal;
+      font-size: 13.5px;
+      line-height: 1.68;
+    }
+    .chat-message.assistant p { margin: 0 0 11px; color: #ecedf2; line-height: 1.68; }
     .chat-message.assistant p:last-child { margin-bottom: 0; }
     .chat-message.assistant h1, .chat-message.assistant h2, .chat-message.assistant h3,
     .chat-message.assistant h4, .chat-message.assistant h5, .chat-message.assistant h6 {
-      margin: 14px 0 7px;
-      color: #f0f0f5;
-      line-height: 1.3;
+      margin: 16px 0 8px;
+      color: #ffffff;
+      line-height: 1.35;
+      font-weight: 650;
     }
+    .chat-message.assistant h1 { font-size: 17px; }
+    .chat-message.assistant h2 { font-size: 15.5px; }
+    .chat-message.assistant h3 { font-size: 14px; }
     .chat-message.assistant h1:first-child, .chat-message.assistant h2:first-child,
     .chat-message.assistant h3:first-child { margin-top: 0; }
-    .chat-message.assistant ul, .chat-message.assistant ol { margin: 5px 0 10px; padding-left: 22px; }
-    .chat-message.assistant li { margin: 3px 0; }
-    .chat-message.assistant blockquote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 3px solid #7378df; color: #c3c4d0; }
-    .chat-message.assistant pre { margin: 8px 0 10px; padding: 10px; overflow-x: auto; border: 1px solid #3b3d48; border-radius: 8px; background: #1d1f26; white-space: pre; }
-    .chat-message.assistant code { padding: 2px 4px; border-radius: 4px; background: #1d1f26; font-family: Consolas, "Courier New", monospace; font-size: .92em; }
-    .chat-message.assistant pre code { padding: 0; background: transparent; font-size: 12px; }
-    .chat-message.assistant table { display: block; max-width: 100%; margin: 8px 0 10px; overflow-x: auto; border-collapse: collapse; }
-    .chat-message.assistant th, .chat-message.assistant td { padding: 5px 8px; border: 1px solid #454752; text-align: left; }
-    .chat-message.assistant th { background: #343642; }
-    .chat-message.assistant a { color: #a9adff; text-decoration: underline; }
-    .chat-message.assistant .katex-display {
+    .chat-message.assistant ul, .chat-message.assistant ol { margin: 6px 0 12px; padding-left: 20px; }
+    .chat-message.assistant li { margin: 5px 0; color: #ecedf2; }
+    .chat-message.assistant strong { color: #ffffff; font-weight: 650; }
+    .chat-message.assistant blockquote {
       margin: 10px 0;
-      padding: 6px 4px;
+      padding: 4px 0 4px 12px;
+      border-left: 3px solid #7378df;
+      color: #c8cbd6;
+    }
+    .chat-message.assistant pre {
+      margin: 10px 0 12px;
+      padding: 11px 12px;
+      overflow-x: auto;
+      border: 1px solid #2e3140;
+      border-radius: 10px;
+      background: #1b1d25;
+      white-space: pre;
+      font-size: 12.2px;
+      line-height: 1.55;
+    }
+    .chat-message.assistant code {
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #252834;
+      color: #f3f4f8;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9em;
+    }
+    .chat-message.assistant pre code {
+      padding: 0;
+      background: transparent;
+      font-size: 12.2px;
+      color: #e6e8f0;
+    }
+    .chat-message.assistant table {
+      display: block;
+      max-width: 100%;
+      margin: 10px 0 12px;
+      overflow-x: auto;
+      border-collapse: collapse;
+    }
+    .chat-message.assistant th, .chat-message.assistant td {
+      padding: 6px 9px;
+      border: 1px solid #353846;
+      text-align: left;
+      font-size: 12.5px;
+    }
+    .chat-message.assistant th { background: #232631; color: #fff; }
+    .chat-message.assistant a { color: #9ea6ff; text-decoration: underline; }
+    .chat-message.assistant .katex-display {
+      margin: 12px 0;
+      padding: 8px 4px;
       overflow-x: auto;
       overflow-y: hidden;
     }
-    .chat-message.assistant .katex { font-size: 1.05em; }
+    .chat-message.assistant .katex { font-size: 1.04em; color: #f6f7fb; }
     .chat-message.assistant .sidekick-math-display {
       margin: 10px 0;
       padding: 8px 10px;
       overflow-x: auto;
-      border-radius: 6px;
-      background: #1d1f26;
+      border-radius: 8px;
+      background: #1b1d25;
       font-family: Consolas, "Courier New", monospace;
     }
+
     .jump-button {
       display: block;
       width: 100%;
       margin-top: 9px;
-      padding: 9px 10px;
-      border: 0;
-      border-radius: 8px;
-      background: #393b4a;
+      padding: 8px 11px;
+      border: 1px solid #343746;
+      border-radius: 9px;
+      background: #232633;
       color: #eeeef5;
+      font-size: 12.5px;
       text-align: left;
       cursor: pointer;
     }
-    .jump-button:hover { background: #4a4d61; }
-    .ask-form { display: flex; flex-direction: column; gap: 8px; }
-    .screen-toggle {
+    .jump-button:hover { background: #2e3244; border-color: #4f5470; }
+
+    /* Scroll to bottom button */
+    .scroll-bottom-btn {
+      position: absolute;
+      left: 50%;
+      bottom: 122px;
+      transform: translateX(-50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid #3b3e4f;
+      background: #222530e6;
+      color: #f0f1f5;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .scroll-bottom-btn:hover { background: #2f3344; }
+    .scroll-bottom-btn svg { width: 15px; height: 15px; }
+
+    /* Leo AI-style Bottom Composer Card */
+    .composer-card {
+      flex-shrink: 0;
+      border: 1px solid #313442;
+      border-radius: 14px;
+      background: #1e2028;
+      padding: 8px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color .15s ease;
+    }
+    .composer-card:focus-within {
+      border-color: #6b70d6;
+    }
+
+    /* Leo AI-style detachable page attachment chip */
+    .page-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: #252834;
+      border: 1px solid #343848;
+      min-width: 0;
+    }
+    .page-chip-favicon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      object-fit: contain;
+      flex-shrink: 0;
+      background: #1a1c24;
+    }
+    .page-chip-fallback {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: #303444;
+      color: #b7b9c8;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .page-chip-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .page-chip-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f0f1f6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .page-chip-url {
+      font-size: 10.5px;
+      color: #9397aa;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .page-chip-remove {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #a0a4b8;
+      font-size: 16px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .page-chip-remove:hover { background: #363a4c; color: #fff; }
+
+    .attachments-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .attachment-chip {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      width: fit-content;
-      color: #a4a5b1;
-      font-size: 12px;
-      cursor: pointer;
-      user-select: none;
+      gap: 6px;
+      max-width: 100%;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: #2a2d3a;
+      border: 1px solid #3a3e50;
+      color: #e4e6f0;
+      font-size: 11px;
     }
-    .screen-toggle input { accent-color: #7378df; cursor: pointer; }
-    .screen-toggle:has(input:checked) { color: #c4c7ff; }
-    .status { min-height: 18px; margin-top: 10px; color: #b9b9c5; font-size: 12px; }
-    .status:empty { display: none; }
-    .status.error { color: #ff9a9a; }
+    .attachment-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 170px;
+    }
+    .attachment-chip.screen {
+      border-color: #5b60bd;
+      background: #2b2e4d;
+      color: #d6daff;
+    }
+    .attachment-remove {
+      border: 0;
+      background: transparent;
+      color: #9ea2b4;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .attachment-remove:hover { color: #fff; }
+
+    #askInput {
+      width: 100%;
+      min-height: 36px;
+      max-height: 130px;
+      border: 0;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: #f4f5f9;
+      padding: 2px 2px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      overflow-y: auto;
+    }
+    #askInput::placeholder { color: #7e8296; }
+
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .composer-tools-left,
+    .composer-tools-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .tool-icon-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #9ea2b4;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      transition: background .14s ease, color .14s ease;
+    }
+    .tool-icon-btn:hover { background: #2c2f3d; color: #fff; }
+    .tool-icon-btn svg { width: 16px; height: 16px; }
+    .tool-icon-btn.active,
+    .tool-icon-btn:has(input:checked) {
+      background: #2f3360;
+      color: #b7bdff;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .model-select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+    }
+    .model-select {
+      appearance: none;
+      max-width: 145px;
+      height: 28px;
+      padding: 0 22px 0 9px;
+      border: 1px solid #303342;
+      border-radius: 8px;
+      background: #252834;
+      color: #d7d9e3;
+      font-size: 11.5px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .model-select:hover { background: #2d3140; color: #fff; }
+    .model-select-wrap .select-chevron {
+      position: absolute;
+      right: 7px;
+      pointer-events: none;
+      width: 11px;
+      height: 11px;
+      color: #9ea2b4;
+    }
+
+    .send-button {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #7378df;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background .15s ease, opacity .15s ease;
+    }
+    .send-button:hover { background: #8589ed; }
+    .send-button:disabled { opacity: 0.45; cursor: default; }
+    .send-button svg { width: 15px; height: 15px; }
+
+    /* Blocked site banner */
     .blocked-banner {
-      margin: 18px 0;
+      margin: 20px 0;
       padding: 18px 16px;
       border: 1px solid #5b3b3f;
       border-radius: 12px;
@@ -174,45 +617,125 @@
     }
     .blocked-banner h2 { margin: 0; font-size: 16px; color: #ffcccc; }
     .blocked-banner p { margin: 0; font-size: 13px; color: #d0bcc0; line-height: 1.5; }
-    .blocked-banner .primary-button { width: fit-content; }
+    .primary-button {
+      min-height: 38px;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 9px;
+      background: #7378df;
+      color: #fff;
+      font-weight: 600;
+      width: fit-content;
+      cursor: pointer;
+    }
+    .primary-button:hover { background: #8589ed; }
+
+    .status {
+      min-height: 0;
+      padding: 0 14px 6px;
+      color: #9da0b0;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .status:empty { display: none; }
+    .status.error { color: #ff9a9a; }
   </style>
 </head>
 <body>
   <header class="header">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <img src="images/icon-128.png" alt="">
-      </span>
-      <span>Sidekick</span>
+    <div class="header-left">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="images/icon-128.png" alt="">
+        </span>
+        <span class="brand-name">Sidekick</span>
+      </div>
+
+      <div class="provider-switcher" id="providerSwitcher">
+        <button type="button" class="provider-trigger" id="providerTrigger" aria-expanded="false" aria-controls="providerOptionsTray" title="Switch AI provider">
+          <span class="provider-dot gemini" id="activeProviderDot"></span>
+          <span id="activeProviderName">Gemini</span>
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="provider-options-tray" id="providerOptionsTray" role="group" aria-label="AI providers"></div>
+      </div>
     </div>
+
+    <button type="button" class="header-icon-btn" id="newChatButton" title="New conversation" aria-label="New conversation">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
   </header>
 
   <main id="mainContent">
     <section class="view" id="askView">
-      <h1>Ask AI</h1>
-      <p>Ask a question about the current webpage.</p>
-      <p class="current-page" id="currentPageLabel" title="Current browser tab" aria-live="polite">Checking current tab...</p>
+      <p id="currentPageLabel" class="sr-only" aria-live="polite">Checking current tab...</p>
+
       <div class="blocked-banner" id="blockedPageBanner" hidden>
         <h2 id="blockedBannerTitle">You blocked Sidekick on this page</h2>
         <p id="blockedBannerText">Sidekick is disabled on this site. No buttons are injected and nothing is read from this page.</p>
         <button class="primary-button" id="unblockFromSidebarButton" type="button">Re-enable Sidekick</button>
       </div>
-      <div class="chat-history" id="askResult" role="log" aria-live="polite"></div>
-      <form id="askForm" class="ask-form">
-        <label class="field" for="askInput">
-          <span>Your question</span>
-          <textarea id="askInput" rows="2" placeholder="Ask anything about this page..." required></textarea>
-        </label>
-        <label class="screen-toggle" title="One-time screenshot of this visible tab for this question only (auto-resets off after sending; never saved).">
-          <input type="checkbox" id="includeScreenToggle">
-          <span>Include screen (one-time)</span>
-        </label>
-        <button class="primary-button" id="askButton" type="submit">Ask AI</button>
+
+      <div class="chat-history" id="askResult" role="log" aria-live="polite" data-empty-title="Ask anything about this page..."></div>
+
+      <button type="button" class="scroll-bottom-btn" id="scrollBottomButton" hidden title="Scroll to bottom" aria-label="Scroll to bottom">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <form id="askForm" class="composer-card">
+        <div class="page-chip" id="pageAttachmentChip" hidden>
+          <img class="page-chip-favicon" id="pageChipFavicon" alt="" hidden>
+          <span class="page-chip-fallback" id="pageChipFallback" aria-hidden="true">W</span>
+          <div class="page-chip-meta">
+            <span class="page-chip-title" id="pageChipTitle">Current page</span>
+            <span class="page-chip-url" id="pageChipUrl"></span>
+          </div>
+          <button type="button" class="page-chip-remove" id="detachPageButton" title="Remove page context from next message" aria-label="Detach page context">×</button>
+        </div>
+
+        <div class="attachments-strip" id="attachmentsStrip" hidden></div>
+
+        <textarea id="askInput" rows="1" placeholder="Ask anything about this page..." aria-label="Your question" required></textarea>
+
+        <div class="composer-toolbar">
+          <div class="composer-tools-left">
+            <button type="button" class="tool-icon-btn" id="reattachPageButton" hidden title="Attach current page context" aria-label="Attach current page context">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v6h6M12 18v-6m-3 3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+
+            <label class="tool-icon-btn" id="webSearchLabel" title="Search the web (auto-detects live questions; click to force on)">
+              <input type="checkbox" id="webSearchToggle" class="sr-only">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" stroke="currentColor" stroke-width="1.8"/></svg>
+            </label>
+
+            <label class="tool-icon-btn" id="screenToggleLabel" title="Include screen (one-time screenshot, auto-resets off after sending)">
+              <input type="checkbox" id="includeScreenToggle" class="sr-only">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+            </label>
+
+            <button type="button" class="tool-icon-btn" id="attachFileButton" title="Attach text/code file or image (sent with this question only)" aria-label="Attach file or image">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m21.44 11.05-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.48a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <input type="file" id="attachFileInput" class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.markdown,.json,.csv,.xml,.html,.css,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.yaml,.yml,.log,.sh">
+          </div>
+
+          <div class="composer-tools-right">
+            <div class="model-select-wrap" title="Switch model (updates Settings)">
+              <select id="sidebarModelSelect" class="model-select" aria-label="Select AI model"></select>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+
+            <button class="send-button" id="askButton" type="submit" title="Send (Enter)" aria-label="Send message">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   </main>
 
-  <div class="status" id="globalStatus" role="status" aria-live="polite" style="padding:0 18px"></div>
+  <div class="status" id="globalStatus" role="status" aria-live="polite"></div>
+
   <script src="libs/marked.min.js"></script>
   <script src="libs/katex/katex.min.js"></script>
   <script src="libs/katex/contrib/auto-render.min.js"></script>

@@ -335,6 +335,23 @@
           <span>Custom response instructions (optional)</span>
           <textarea id="customInstructions" placeholder="For example: Keep answers concise and include examples."></textarea>
         </label>
+        <div class="blocked-sites-section">
+          <span class="provider-label">Web search API (optional)</span>
+          <p style="font-size:11px;color:#8c8e9c;margin:0 0 8px">Used across all providers (including Groq) for live web data & future agentic tasks.</p>
+          <label class="field" for="searchProviderSelect">
+            <span>Search provider</span>
+            <select id="searchProviderSelect">
+              <option value="tavily">Tavily (recommended, free tier)</option>
+              <option value="serper">Serper (Google Search, free credits)</option>
+              <option value="brave">Brave Search API</option>
+            </select>
+          </label>
+          <label class="field" for="searchApiKeyInput">
+            <span>Search API key</span>
+            <input type="password" id="searchApiKeyInput" autocomplete="off" placeholder="Optional — paste Tavily / Serper / Brave key">
+          </label>
+          <button class="secondary-button" id="getSearchKeyButton" type="button" style="width:100%;margin-bottom:10px">Get Tavily API key</button>
+        </div>
         <div class="action-row">
           <button class="secondary-button" id="getApiKeyButton" type="button">Get Gemini API key</button>
           <button class="primary-button" id="saveSettingsButton" type="button">Save settings</button>

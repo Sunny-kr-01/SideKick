@@ -1925,7 +1925,159 @@ async function isHostBlockedForUrl(urlString) {
     return { blocked: false, reason: null, host };
 }
 
+const webSearchCache = new Map();
+const WEB_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function searchTavily(query, apiKey) {
+    const res = await fetchWithTimeout('https://api.tavily.com/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            api_key: apiKey,
+            query,
+            search_depth: 'basic',
+            include_answer: true,
+            max_results: 6
+        })
+    }, 8000);
+    if (!res.ok) {
+        return { results: [], error: `Tavily search returned HTTP ${res.status}. Check your Search API key.` };
+    }
+    const data = await res.json();
+    const results = (Array.isArray(data?.results) ? data.results : [])
+        .map(r => ({
+            title: String(r.title || '').trim(),
+            url: String(r.url || '').trim(),
+            snippet: String(r.content || '').trim().slice(0, 600)
+        }))
+        .filter(r => r.url && r.title)
+        .slice(0, 6);
+    return {
+        results,
+        answer: typeof data?.answer === 'string' ? data.answer.trim() : '',
+        provider: 'tavily'
+    };
+}
+
+async function searchSerper(query, apiKey) {
+    const res = await fetchWithTimeout('https://google.serper.dev/search', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-API-KEY': apiKey
+        },
+        body: JSON.stringify({ q: query, num: 6 })
+    }, 8000);
+    if (!res.ok) {
+        return { results: [], error: `Serper search returned HTTP ${res.status}. Check your Search API key.` };
+    }
+    const data = await res.json();
+    const answerBox = data?.answerBox?.answer || data?.answerBox?.snippet || '';
+    const results = (Array.isArray(data?.organic) ? data.organic : [])
+        .map(r => ({
+            title: String(r.title || '').trim(),
+            url: String(r.link || '').trim(),
+            snippet: String(r.snippet || '').trim().slice(0, 600)
+        }))
+        .filter(r => r.url && r.title)
+        .slice(0, 6);
+    return {
+        results,
+        answer: String(answerBox || '').trim(),
+        provider: 'serper'
+    };
+}
+
+async function searchBrave(query, apiKey) {
+    const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=6`;
+    const res = await fetchWithTimeout(url, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json',
+            'X-Subscription-Token': apiKey
+        }
+    }, 8000);
+    if (!res.ok) {
+        return { results: [], error: `Brave Search returned HTTP ${res.status}. Check your Search API key.` };
+    }
+    const data = await res.json();
+    const results = (Array.isArray(data?.web?.results) ? data.web.results : [])
+        .map(r => ({
+            title: String(r.title || '').trim(),
+            url: String(r.url || '').trim(),
+            snippet: String(r.description || '').trim().slice(0, 600)
+        }))
+        .filter(r => r.url && r.title)
+        .slice(0, 6);
+    return { results, answer: '', provider: 'brave' };
+}
+
+async function performWebSearch(rawQuery) {
+    const query = String(rawQuery || '').trim().slice(0, 300);
+    if (!query) return { results: [], error: 'Empty search query.' };
+
+    const settings = await new Promise((resolve) => {
+        chrome.storage.local.get(['searchProvider', 'searchApiKey'], (res) => resolve(res || {}));
+    });
+    const provider = ['tavily', 'serper', 'brave'].includes(settings.searchProvider)
+        ? settings.searchProvider
+        : 'tavily';
+    const apiKey = typeof settings.searchApiKey === 'string' ? settings.searchApiKey.trim() : '';
+
+    if (!apiKey) {
+        return {
+            results: [],
+            error: 'No Web Search API key configured. Add a Tavily, Serper, or Brave key in Sidekick Settings → General.'
+        };
+    }
+
+    const cacheKey = `${provider}:${query.toLowerCase()}`;
+    const cached = webSearchCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts) < WEB_SEARCH_CACHE_TTL_MS) {
+        return { ...cached.payload, fromCache: true };
+    }
+
+    try {
+        let payload;
+        if (provider === 'serper') {
+            payload = await searchSerper(query, apiKey);
+        } else if (provider === 'brave') {
+            payload = await searchBrave(query, apiKey);
+        } else {
+            payload = await searchTavily(query, apiKey);
+        }
+
+        if (payload.error) return payload;
+        if (!payload.results.length && !payload.answer) {
+            return { results: [], error: 'No web search results found for this query.' };
+        }
+
+        if (webSearchCache.size >= 20) {
+            webSearchCache.delete(webSearchCache.keys().next().value);
+        }
+        webSearchCache.set(cacheKey, { ts: Date.now(), payload });
+        return payload;
+    } catch (err) {
+        return {
+            results: [],
+            error: err?.name === 'AbortError' ? 'Web search timed out.' : (err?.message || 'Web search failed.')
+        };
+    }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === 'WEB_SEARCH') {
+        const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
+        if (!isExtensionSender) {
+            sendResponse({ results: [], error: 'Web search is only allowed from the Sidekick panel.' });
+            return false;
+        }
+        performWebSearch(message.query)
+            .then((result) => sendResponse(result))
+            .catch((error) => sendResponse({ results: [], error: error?.message || 'Web search failed.' }));
+        return true;
+    }
+
     if (message?.type === 'REINJECT_CONTENT_SCRIPTS') {
         const isExtensionSender = !sender.tab && sender.id === chrome.runtime.id;
         if (!isExtensionSender) {

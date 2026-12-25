@@ -7,6 +7,14 @@ const modelSelect = document.getElementById('modelSelect');
 const customModelInput = document.getElementById('customModelInput');
 const customModelField = document.getElementById('customModelField');
 const customInstructions = document.getElementById('customInstructions');
+const searchProviderSelect = document.getElementById('searchProviderSelect');
+const searchApiKeyInput = document.getElementById('searchApiKeyInput');
+const getSearchKeyButton = document.getElementById('getSearchKeyButton');
+const searchProviders = {
+    tavily: { name: 'Tavily', url: 'https://app.tavily.com/home' },
+    serper: { name: 'Serper', url: 'https://serper.dev/api-key' },
+    brave: { name: 'Brave Search', url: 'https://api.search.brave.com/app/dashboard' }
+};
 const cheatModeToggle = document.getElementById('cheatModeToggle');
 const providerButtons = [...document.querySelectorAll('.provider-button')];
 const providerApiKeyLabel = document.getElementById('providerApiKeyLabel');
@@ -31,6 +39,10 @@ const providers = {
         apiKeyUrl: 'https://platform.openai.com/api-keys',
         defaultModel: 'gpt-4.1-mini',
         models: [
+            ['gpt-6.2-sol', 'GPT-6.2 Sol'],
+            ['gpt-6.2-astra', 'GPT-6.2 Astra'],
+            ['gpt-6.1-terra', 'GPT-6.1 Terra'],
+            ['gpt-6-luna', 'GPT-6 Luna'],
             ['gpt-4.1', 'GPT-4.1'],
             ['gpt-4.1-mini', 'GPT-4.1 mini'],
             ['gpt-4.1-nano', 'GPT-4.1 nano'],
@@ -357,6 +369,17 @@ getApiKeyButton.addEventListener('click', () => {
     chrome.tabs.create({ url: providers[activeProvider].apiKeyUrl });
 });
 
+function updateSearchKeyButton() {
+    const cfg = searchProviders[searchProviderSelect.value] || searchProviders.tavily;
+    getSearchKeyButton.textContent = `Get ${cfg.name} API key`;
+}
+
+searchProviderSelect.addEventListener('change', updateSearchKeyButton);
+getSearchKeyButton.addEventListener('click', () => {
+    const cfg = searchProviders[searchProviderSelect.value] || searchProviders.tavily;
+    chrome.tabs.create({ url: cfg.url });
+});
+
 document.getElementById('saveSettingsButton').addEventListener('click', async () => {
     const apiKey = apiKeyInput.value.trim();
     const model = getSelectedModel();
@@ -377,7 +400,9 @@ document.getElementById('saveSettingsButton').addEventListener('click', async ()
             aiProvider: activeProvider,
             [getProviderSettingKey(activeProvider, 'ApiKey')]: apiKey,
             [getProviderSettingKey(activeProvider, 'Model')]: model,
-            sidekickCustomInstructions: customInstructions.value.trim()
+            sidekickCustomInstructions: customInstructions.value.trim(),
+            searchProvider: searchProviderSelect.value || 'tavily',
+            searchApiKey: searchApiKeyInput.value.trim()
         });
         updateProviderDraft();
         showStatus('Settings saved.', false, document.getElementById('settingsStatus'));
@@ -482,7 +507,9 @@ async function initializePopup() {
                 'anthropicModel',
                 'sidekickCustomInstructions',
                 'sidekickSelectionModeEnabled',
-                'sidekickBlockedHosts'
+                'sidekickBlockedHosts',
+                'searchProvider',
+                'searchApiKey'
             ]),
             readStorage(['docsenseCheatModeEnabled', 'sidekickPausedHosts'], chrome.storage.session)
         ]);
@@ -495,6 +522,9 @@ async function initializePopup() {
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
         setCheatModeButton(sessionSettings.docsenseCheatModeEnabled === true);
         customInstructions.value = settings.sidekickCustomInstructions || '';
+        searchProviderSelect.value = searchProviders[settings.searchProvider] ? settings.searchProvider : 'tavily';
+        searchApiKeyInput.value = settings.searchApiKey || '';
+        updateSearchKeyButton();
         Object.keys(providers).forEach((provider) => {
             providerDrafts[provider] = {
                 apiKey: settings[getProviderSettingKey(provider, 'ApiKey')] || '',

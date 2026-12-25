@@ -257,6 +257,10 @@ ${text || ''}`;
             }
         }
 
+        if ((mode === 'contextual' || mode === 'grounded' || mode === 'live') && pageContext.outline) {
+            blocks.push(`[PAGE_OUTLINE]\n${pageContext.outline}`);
+        }
+
         if (mode === 'grounded' || (mode === 'contextual' && structuredContext)) {
             if (structuredContext) {
                 blocks.push(`[STRUCTURED_DATA]\n${structuredContext}`);
