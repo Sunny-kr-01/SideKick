@@ -4,12 +4,48 @@ const selectToggle = document.getElementById('selectToggle');
 const globalStatus = document.getElementById('globalStatus');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const modelSelect = document.getElementById('modelSelect');
+const popupModelPicker = document.getElementById('popupModelPicker');
+const popupModelTrigger = document.getElementById('popupModelTrigger');
+const popupModelTriggerName = document.getElementById('popupModelTriggerName');
+const popupModelTriggerBadge = document.getElementById('popupModelTriggerBadge');
+const popupModelPopover = document.getElementById('popupModelPopover');
+let popupShowMoreModels = false;
 const customModelInput = document.getElementById('customModelInput');
 const customModelField = document.getElementById('customModelField');
 const customInstructions = document.getElementById('customInstructions');
 const searchProviderSelect = document.getElementById('searchProviderSelect');
 const searchApiKeyInput = document.getElementById('searchApiKeyInput');
 const getSearchKeyButton = document.getElementById('getSearchKeyButton');
+const searchKeyStatusBadge = document.getElementById('searchKeyStatusBadge');
+const blockedSitesCountBadge = document.getElementById('blockedSitesCountBadge');
+const webSearchAccordion = document.getElementById('webSearchAccordion');
+const webSearchAccordionToggle = document.getElementById('webSearchAccordionToggle');
+const webSearchAccordionBody = document.getElementById('webSearchAccordionBody');
+const blockedSitesAccordion = document.getElementById('blockedSitesAccordion');
+const blockedSitesAccordionToggle = document.getElementById('blockedSitesAccordionToggle');
+const blockedSitesAccordionBody = document.getElementById('blockedSitesAccordionBody');
+const customInstructionsBadge = document.getElementById('customInstructionsBadge');
+const customInstructionsAccordion = document.getElementById('customInstructionsAccordion');
+const customInstructionsAccordionToggle = document.getElementById('customInstructionsAccordionToggle');
+const customInstructionsAccordionBody = document.getElementById('customInstructionsAccordionBody');
+
+function setupAccordion(container, toggle, body) {
+    toggle?.addEventListener('click', () => {
+        const willOpen = Boolean(body?.hidden);
+        container?.classList.toggle('open', willOpen);
+        if (body) body.hidden = !willOpen;
+        toggle.setAttribute('aria-expanded', String(willOpen));
+    });
+}
+setupAccordion(customInstructionsAccordion, customInstructionsAccordionToggle, customInstructionsAccordionBody);
+setupAccordion(webSearchAccordion, webSearchAccordionToggle, webSearchAccordionBody);
+setupAccordion(blockedSitesAccordion, blockedSitesAccordionToggle, blockedSitesAccordionBody);
+
+customInstructions?.addEventListener('input', () => {
+    if (customInstructionsBadge) {
+        customInstructionsBadge.hidden = !customInstructions.value.trim();
+    }
+});
 const searchProviders = {
     tavily: { name: 'Tavily', url: 'https://app.tavily.com/home' },
     serper: { name: 'Serper', url: 'https://serper.dev/api-key' },
@@ -26,12 +62,12 @@ const providers = {
         apiKeyUrl: 'https://aistudio.google.com/app/apikey',
         defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Free tier'],
-            ['gemini-3.5-flash', 'Gemini 3.5 Flash', 'Free tier'],
-            ['gemini-3.6-flash', 'Gemini 3.6 Flash', 'Free tier'],
-            ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Free tier (legacy)'],
-            ['gemini-2.5-pro', 'Gemini 2.5 Pro', 'Paid'],
-            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview', 'Paid']
+            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', badge: 'FREE', hint: 'Fastest free default', group: 'Free tier' },
+            { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', badge: 'FREE', hint: 'Balanced free model', group: 'Free tier' },
+            { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', badge: 'FREE', hint: 'Newest free Flash', group: 'Free tier' },
+            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'FREE', hint: 'Legacy free tier', group: 'Free tier', extra: true },
+            { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', badge: 'BEST', hint: 'Strongest reasoning (paid)', group: 'Paid' },
+            { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'PAID', hint: 'Strong coding & math', group: 'Paid', extra: true }
         ]
     },
     openai: {
@@ -39,16 +75,16 @@ const providers = {
         apiKeyUrl: 'https://platform.openai.com/api-keys',
         defaultModel: 'gpt-4.1-mini',
         models: [
-            ['gpt-6-luna', 'GPT-6 Luna', 'Low-cost (paid API)'],
-            ['gpt-4.1-mini', 'GPT-4.1 mini', 'Low-cost (paid API)'],
-            ['gpt-4.1-nano', 'GPT-4.1 nano', 'Low-cost (paid API)'],
-            ['gpt-4o-mini', 'GPT-4o mini', 'Low-cost (paid API)'],
-            ['gpt-6.2-sol', 'GPT-6.2 Sol', 'Flagship (paid)'],
-            ['gpt-6.2-astra', 'GPT-6.2 Astra', 'Flagship (paid)'],
-            ['gpt-6.1-terra', 'GPT-6.1 Terra', 'Flagship (paid)'],
-            ['gpt-4.1', 'GPT-4.1', 'Flagship (paid)'],
-            ['gpt-4o', 'GPT-4o', 'Flagship (paid)'],
-            ['o4-mini', 'o4-mini', 'Flagship (paid)']
+            { id: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'FREE*', hint: 'Free w/ data-sharing; ultra-cheap otherwise', group: 'Recommended' },
+            { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', badge: 'LOW-COST', hint: 'Best budget all-rounder', group: 'Recommended' },
+            { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', badge: 'BEST', hint: 'Top flagship quality', group: 'Flagship' },
+            { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', badge: 'PAID', hint: 'High reasoning depth', group: 'Flagship' },
+            { id: 'gpt-4o-mini', label: 'GPT-4o mini', badge: 'LOW-COST', hint: 'Fast vision + text', group: 'More models', extra: true },
+            { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano', badge: 'LOW-COST', hint: 'Ultra-light & fast', group: 'More models', extra: true },
+            { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'PAID', hint: 'Balanced flagship', group: 'More models', extra: true },
+            { id: 'o4-mini', label: 'o4-mini', badge: 'PAID', hint: 'Reasoning specialist', group: 'More models', extra: true },
+            { id: 'gpt-4.1', label: 'GPT-4.1', badge: 'PAID', hint: '1M context workhorse', group: 'More models', extra: true },
+            { id: 'gpt-4o', label: 'GPT-4o', badge: 'PAID', hint: 'Classic multimodal', group: 'More models', extra: true }
         ]
     },
     groq: {
@@ -56,11 +92,11 @@ const providers = {
         apiKeyUrl: 'https://console.groq.com/keys',
         defaultModel: 'openai/gpt-oss-120b',
         models: [
-            ['openai/gpt-oss-120b', 'GPT OSS 120B', 'Free tier'],
-            ['openai/gpt-oss-20b', 'GPT OSS 20B', 'Free tier'],
-            ['llama-3.3-70b-versatile', 'Llama 3.3 70B', 'Paid / Enterprise'],
-            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant', 'Paid / Enterprise'],
-            ['qwen/qwen3-32b', 'Qwen3 32B', 'Paid / Deprecated']
+            { id: 'openai/gpt-oss-120b', label: 'GPT OSS 120B', badge: 'FREE', hint: 'Best free on Groq', group: 'Free tier' },
+            { id: 'openai/gpt-oss-20b', label: 'GPT OSS 20B', badge: 'FREE', hint: 'Fastest free model', group: 'Free tier' },
+            { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', badge: 'FREE', hint: 'Great instruction following', group: 'Free tier' },
+            { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true },
+            { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true }
         ]
     },
     anthropic: {
@@ -68,9 +104,9 @@ const providers = {
         apiKeyUrl: 'https://console.anthropic.com/settings/keys',
         defaultModel: 'claude-sonnet-4-5-20250929',
         models: [
-            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5', 'Lower-cost (paid)'],
-            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5', 'Flagship (paid)'],
-            ['claude-opus-4-1-20250805', 'Claude Opus 4.1', 'Flagship (paid)']
+            { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', badge: 'LOW-COST', hint: 'Fast & cheapest Claude', group: 'Recommended' },
+            { id: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', badge: 'BEST', hint: 'Best coding & writing', group: 'Flagship' },
+            { id: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', badge: 'PAID', hint: 'Maximum depth', group: 'Flagship', extra: true }
         ]
     }
 };
@@ -153,6 +189,10 @@ function renderSiteAccessUI() {
 
     blockedSitesList.replaceChildren();
     blockedSitesEmpty.hidden = blockedHosts.length > 0;
+    if (blockedSitesCountBadge) {
+        blockedSitesCountBadge.hidden = blockedHosts.length === 0;
+        blockedSitesCountBadge.textContent = String(blockedHosts.length);
+    }
     blockedHosts.forEach((host) => {
         const item = document.createElement('div');
         item.className = 'blocked-site-item';
@@ -256,6 +296,156 @@ function updateProviderDraft() {
     };
 }
 
+function closePopupModelPopover() {
+    if (popupModelPopover) popupModelPopover.hidden = true;
+    popupModelTrigger?.setAttribute('aria-expanded', 'false');
+}
+
+function setBadgeContent(el, text) {
+    el.replaceChildren();
+    const s = String(text || '');
+    const starIdx = s.indexOf('*');
+    if (starIdx === -1) {
+        el.textContent = s;
+        return;
+    }
+    el.appendChild(document.createTextNode(s.slice(0, starIdx)));
+    const star = document.createElement('span');
+    star.className = 'badge-star';
+    star.textContent = '*';
+    el.appendChild(star);
+    if (starIdx + 1 < s.length) {
+        el.appendChild(document.createTextNode(s.slice(starIdx + 1)));
+    }
+}
+
+function renderPopupModelPicker(provider) {
+    const config = providers[provider];
+    if (!config || !popupModelPopover || !popupModelTriggerName) return;
+
+    const currentValue = getSelectedModel();
+    const isCustom = modelSelect.value === 'custom';
+    const activeEntry = !isCustom ? config.models.find(m => m.id === currentValue) : null;
+
+    if (activeEntry?.extra) popupShowMoreModels = true;
+
+    popupModelTriggerName.textContent = isCustom
+        ? (currentValue || 'Custom model...')
+        : (activeEntry?.label || currentValue);
+
+    if (popupModelTriggerBadge) {
+        if (activeEntry?.badge) {
+            popupModelTriggerBadge.hidden = false;
+            const cls = activeEntry.badge.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+            popupModelTriggerBadge.className = `model-badge ${cls}`;
+            setBadgeContent(popupModelTriggerBadge, activeEntry.badge);
+        } else if (isCustom) {
+            popupModelTriggerBadge.hidden = false;
+            popupModelTriggerBadge.className = 'model-badge paid';
+            popupModelTriggerBadge.textContent = 'CUSTOM';
+        } else {
+            popupModelTriggerBadge.hidden = true;
+        }
+    }
+
+    const visible = popupShowMoreModels ? config.models : config.models.filter(m => !m.extra);
+    const extrasCount = config.models.filter(m => m.extra).length;
+    popupModelPopover.replaceChildren();
+
+    let lastGroup = '';
+    visible.forEach((m) => {
+        if (m.group && m.group !== lastGroup) {
+            const gl = document.createElement('div');
+            gl.className = 'model-group-label';
+            gl.textContent = m.group;
+            popupModelPopover.appendChild(gl);
+            lastGroup = m.group;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = !isCustom && m.id === currentValue;
+        btn.className = 'model-option' + (isActive ? ' active' : '');
+        const top = document.createElement('div');
+        top.className = 'model-option-top';
+        const name = document.createElement('span');
+        name.className = 'model-option-name';
+        name.textContent = isActive ? `✓ ${m.label}` : m.label;
+        top.appendChild(name);
+        if (m.badge) {
+            const b = document.createElement('span');
+            b.className = `model-badge ${m.badge.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`;
+            setBadgeContent(b, m.badge);
+            top.appendChild(b);
+        }
+        btn.appendChild(top);
+        if (m.hint) {
+            const h = document.createElement('span');
+            h.className = 'model-option-hint';
+            h.textContent = m.hint;
+            btn.appendChild(h);
+        }
+        btn.addEventListener('click', () => {
+            modelSelect.value = m.id;
+            customModelField.hidden = true;
+            customModelInput.value = '';
+            updateProviderDraft();
+            renderPopupModelPicker(provider);
+            closePopupModelPopover();
+        });
+        popupModelPopover.appendChild(btn);
+    });
+
+    if (extrasCount > 0) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'model-more-toggle';
+        moreBtn.textContent = popupShowMoreModels ? 'Hide extra models' : `Show ${extrasCount} more models...`;
+        moreBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            popupShowMoreModels = !popupShowMoreModels;
+            renderPopupModelPicker(provider);
+        });
+        popupModelPopover.appendChild(moreBtn);
+    }
+
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = 'model-more-toggle';
+    customBtn.textContent = isCustom ? '✓ Custom model...' : 'Custom model...';
+    customBtn.addEventListener('click', () => {
+        modelSelect.value = 'custom';
+        customModelField.hidden = false;
+        customModelInput.focus();
+        updateProviderDraft();
+        renderPopupModelPicker(provider);
+        closePopupModelPopover();
+    });
+    popupModelPopover.appendChild(customBtn);
+}
+
+popupModelTrigger?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = Boolean(popupModelPopover?.hidden);
+    if (willOpen) {
+        popupModelPopover.hidden = false;
+        popupModelTrigger.setAttribute('aria-expanded', 'true');
+    } else {
+        closePopupModelPopover();
+    }
+});
+
+document.addEventListener('click', (e) => {
+    if (popupModelPopover && !popupModelPopover.hidden && !popupModelPicker?.contains(e.target)) {
+        closePopupModelPopover();
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && popupModelPopover && !popupModelPopover.hidden) {
+        closePopupModelPopover();
+    }
+});
+
 function selectProvider(provider) {
     const config = providers[provider];
     if (!config) return;
@@ -264,6 +454,7 @@ function selectProvider(provider) {
         updateProviderDraft();
     }
     activeProvider = provider;
+    popupShowMoreModels = false;
     providerInitialized = true;
     providerButtons.forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.provider === provider));
@@ -272,22 +463,15 @@ function selectProvider(provider) {
     providerModelLabel.textContent = `${config.name} model`;
     apiKeyInput.placeholder = `Enter ${config.name} API key`;
     customModelInput.placeholder = `Enter ${config.name} model name`;
-    getApiKeyButton.textContent = `Get ${config.name} API key`;
+    getApiKeyButton.textContent = 'Get key ↗';
+    getApiKeyButton.title = `Get ${config.name} API key`;
 
     modelSelect.replaceChildren();
-    const groups = new Map();
-    config.models.forEach(([value, label, tier]) => {
-        const groupName = tier || 'Models';
-        if (!groups.has(groupName)) {
-            const optgroup = document.createElement('optgroup');
-            optgroup.label = groupName;
-            groups.set(groupName, optgroup);
-            modelSelect.appendChild(optgroup);
-        }
+    config.models.forEach((m) => {
         const option = document.createElement('option');
-        option.value = value;
-        option.textContent = label;
-        groups.get(groupName).appendChild(option);
+        option.value = m.id;
+        option.textContent = m.label;
+        modelSelect.appendChild(option);
     });
     const customOption = document.createElement('option');
     customOption.value = 'custom';
@@ -297,10 +481,11 @@ function selectProvider(provider) {
     const draft = providerDrafts[provider] || {};
     apiKeyInput.value = draft.apiKey || '';
     const model = draft.model || config.defaultModel;
-    const hasModel = config.models.some(([value]) => value === model);
+    const hasModel = config.models.some((m) => m.id === model);
     modelSelect.value = hasModel ? model : 'custom';
     customModelInput.value = hasModel ? '' : model;
     customModelField.hidden = hasModel;
+    renderPopupModelPicker(provider);
 }
 
 async function selectProviderWithSavedKey(provider) {
@@ -379,8 +564,18 @@ getApiKeyButton.addEventListener('click', () => {
 
 function updateSearchKeyButton() {
     const cfg = searchProviders[searchProviderSelect.value] || searchProviders.tavily;
-    getSearchKeyButton.textContent = `Get ${cfg.name} API key`;
+    getSearchKeyButton.textContent = 'Get key ↗';
+    getSearchKeyButton.title = `Get ${cfg.name} API key`;
+    if (searchKeyStatusBadge) {
+        searchKeyStatusBadge.hidden = !searchApiKeyInput.value.trim();
+    }
 }
+
+searchApiKeyInput.addEventListener('input', () => {
+    if (searchKeyStatusBadge) {
+        searchKeyStatusBadge.hidden = !searchApiKeyInput.value.trim();
+    }
+});
 
 searchProviderSelect.addEventListener('change', updateSearchKeyButton);
 getSearchKeyButton.addEventListener('click', () => {
@@ -530,6 +725,9 @@ async function initializePopup() {
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
         setCheatModeButton(sessionSettings.docsenseCheatModeEnabled === true);
         customInstructions.value = settings.sidekickCustomInstructions || '';
+        if (customInstructionsBadge) {
+            customInstructionsBadge.hidden = !customInstructions.value.trim();
+        }
         searchProviderSelect.value = searchProviders[settings.searchProvider] ? settings.searchProvider : 'tavily';
         searchApiKeyInput.value = settings.searchApiKey || '';
         updateSearchKeyButton();
@@ -541,11 +739,24 @@ async function initializePopup() {
                     providers[provider].defaultModel
             };
         });
-        selectProvider(
-            Object.prototype.hasOwnProperty.call(providers, settings.aiProvider)
-                ? settings.aiProvider
-                : 'gemini'
-        );
+        const params = new URLSearchParams(window.location.search);
+        const requestedProvider = params.get('provider');
+        const initialProvider = (requestedProvider && Object.prototype.hasOwnProperty.call(providers, requestedProvider))
+            ? requestedProvider
+            : (Object.prototype.hasOwnProperty.call(providers, settings.aiProvider) ? settings.aiProvider : 'gemini');
+        selectProvider(initialProvider);
+        if (params.get('view') === 'settings') {
+            showView('settings');
+        }
+        if (params.get('expand') === 'websearch') {
+            webSearchAccordion?.classList.add('open');
+            if (webSearchAccordionBody) webSearchAccordionBody.hidden = false;
+            webSearchAccordionToggle?.setAttribute('aria-expanded', 'true');
+            setTimeout(() => {
+                webSearchAccordion?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                searchApiKeyInput?.focus();
+            }, 50);
+        }
 
     } catch (error) {
         showStatus(`Could not load Sidekick settings: ${error.message}`, true);

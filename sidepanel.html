@@ -552,6 +552,42 @@
       background: #2f3360;
       color: #b7bdff;
     }
+    .tool-icon-btn.needs-key::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+      box-shadow: 0 0 0 1.5px #1e2028;
+    }
+    .inline-setup-card {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border: 1px solid #4a3f28;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #f6e3b8;
+    }
+    .inline-setup-btn {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 7px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #ffe8b0;
+      font-size: 11px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .inline-setup-btn:hover { background: rgba(245, 158, 11, 0.3); color: #fff; }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -564,38 +600,150 @@
       border: 0;
     }
 
-    .model-select-wrap {
+    /* Custom styled model picker popover (replaces chunky native <select>) */
+    .model-picker {
       position: relative;
       display: inline-flex;
       align-items: center;
       min-width: 0;
     }
-    .model-select {
-      appearance: none;
-      max-width: 145px;
+    .model-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 215px;
       height: 28px;
-      padding: 0 22px 0 9px;
-      border: 1px solid #303342;
+      padding: 0 8px;
+      border: 1px solid #484c87;
       border-radius: 8px;
-      background: #252834;
-      color: #d7d9e3;
-      font-size: 11.5px;
-      font-weight: 500;
-      outline: none;
+      background: #222538;
+      color: #f0f1f6;
+      font-size: 11px;
+      font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      transition: background .14s ease, border-color .14s ease;
+    }
+    .model-trigger:hover { background: #292d44; border-color: #7378df; color: #fff; }
+    .model-trigger-label {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .model-select:hover { background: #2d3140; color: #fff; }
-    .model-select-wrap .select-chevron {
-      position: absolute;
-      right: 7px;
-      pointer-events: none;
+    .model-trigger .model-badge {
+      padding: 1px 5px;
+      font-size: 8.5px;
+      line-height: 1.35;
+      border-radius: 4px;
+    }
+    .model-trigger .select-chevron {
       width: 11px;
       height: 11px;
       color: #9ea2b4;
+      flex-shrink: 0;
+      transition: transform .15s ease;
     }
+    .model-picker.open .model-trigger .select-chevron {
+      transform: rotate(180deg);
+    }
+
+    .model-popover {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: 248px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid rgba(130, 136, 178, 0.32);
+      border-radius: 12px;
+      background: rgba(24, 26, 36, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.65),
+        0 4px 12px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .model-group-label {
+      padding: 6px 8px 3px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #7e8398;
+    }
+    .model-option {
+      width: 100%;
+      padding: 7px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #e6e8f0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background .12s ease;
+    }
+    .model-option:hover { background: #292c3b; }
+    .model-option.active { background: #2d3154; }
+    .model-option-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .model-option-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f4f5f9;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .model-option-hint {
+      font-size: 10.5px;
+      color: #8f93a8;
+    }
+    .model-badge {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .model-badge.free { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .model-badge.free- { background: rgba(52, 211, 153, 0.14); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3); }
+    .badge-star { color: #ff6b6b; font-weight: 800; margin-left: 1px; }
+    .model-badge.low-cost { background: rgba(96, 165, 250, 0.16); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.3); }
+    .model-badge.best { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.35); }
+    .model-badge.paid { background: rgba(148, 163, 184, 0.14); color: #b8c0cf; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .model-more-toggle {
+      margin-top: 4px;
+      padding: 6px 8px;
+      border: 0;
+      border-top: 1px solid #2b2e3b;
+      border-radius: 0 0 8px 8px;
+      background: transparent;
+      color: #9ea3ba;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .model-more-toggle:hover { color: #fff; background: #232633; }
 
     .send-button {
       width: 30px;
@@ -649,6 +797,18 @@
     }
     .status:empty { display: none; }
     .status.error { color: #ff9a9a; }
+    .status-link-btn {
+      margin-left: 6px;
+      padding: 2px 8px;
+      border: 1px solid #595e7d;
+      border-radius: 6px;
+      background: #25283a;
+      color: #dfe2ff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .status-link-btn:hover { background: #333752; color: #fff; }
   </style>
 </head>
 <body>
@@ -731,9 +891,13 @@
           </div>
 
           <div class="composer-tools-right">
-            <div class="model-select-wrap" title="Switch model (updates Settings)">
-              <select id="sidebarModelSelect" class="model-select" aria-label="Select AI model"></select>
-              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="model-picker" id="modelPicker">
+              <button type="button" class="model-trigger" id="modelTrigger" aria-expanded="false" aria-haspopup="listbox" aria-controls="modelPopover" title="Switch model (updates Settings)">
+                <span class="model-trigger-label" id="modelTriggerLabel">Gemini 3.5 Flash-Lite</span>
+                <span class="model-badge free" id="modelTriggerBadge">FREE</span>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="model-popover" id="modelPopover" role="listbox" hidden></div>
             </div>
 
             <button class="send-button" id="askButton" type="submit" title="Send (Enter)" aria-label="Send message">

@@ -59,7 +59,11 @@
     .settings-image { width: 22px; height: 22px; display: block; filter: invert(1); mix-blend-mode: screen; opacity: .8; }
 
     .icon-button:hover, .nav-button:hover .nav-icon { background: #292b34; color: #fff; }
-    main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 14px; }
+    main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 14px; }
+    main::-webkit-scrollbar { width: 5px; }
+    main::-webkit-scrollbar-track { background: transparent; }
+    main::-webkit-scrollbar-thumb { background: #343746; border-radius: 999px; }
+    main::-webkit-scrollbar-thumb:hover { background: #484c5e; }
     [hidden] { display: none !important; }
     h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.3px; }
     h2 { margin: 0 0 12px; font-size: 17px; }
@@ -122,7 +126,7 @@
     .jump-button:hover { background: #4a4d61; }
     .ask-form { display: flex; flex-direction: column; gap: 8px; }
     .ask-form textarea { min-height: 72px; resize: vertical; }
-    .settings-tabs { display: flex; gap: 8px; margin: 14px 0; }
+    .settings-tabs { display: flex; gap: 8px; margin: 0 0 14px; }
     .settings-tab {
       flex: 1;
       padding: 8px;
@@ -276,6 +280,265 @@
       cursor: pointer;
     }
     .blocked-site-remove:hover { background: #3f282b; }
+    .field-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .field-header-row span { margin-bottom: 0 !important; }
+    .get-key-btn {
+      padding: 2px 8px;
+      border: 1px solid #3f4354;
+      border-radius: 6px;
+      background: #252834;
+      color: #c7cbf5;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .14s ease, border-color .14s ease, color .14s ease;
+    }
+    .get-key-btn:hover { background: #32364a; border-color: #6b70d6; color: #fff; }
+    .key-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .key-input-row input { flex: 1; min-width: 0; }
+    .key-input-row .get-key-btn {
+      height: 40px;
+      padding: 0 11px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 10px;
+      font-size: 11.5px;
+    }
+    /* Distinct primary Model Picker card (stands out clearly above flat optional rows) */
+    .popup-model-picker {
+      position: relative;
+    }
+    .popup-model-trigger {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid #5257a3;
+      border-radius: 10px;
+      background: #23263a;
+      color: #f4f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background .14s ease, border-color .14s ease, box-shadow .14s ease;
+    }
+    .popup-model-trigger:hover {
+      background: #2a2e47;
+      border-color: #7378df;
+      box-shadow: 0 0 0 2px rgba(115, 120, 223, 0.16);
+    }
+    .popup-model-trigger-left {
+      display: flex !important;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+      margin: 0 !important;
+      text-align: left;
+    }
+    .popup-model-trigger-name {
+      display: inline !important;
+      margin: 0 !important;
+      color: #f4f5f9 !important;
+      font-size: 13px !important;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .popup-model-picker .model-badge {
+      display: inline-flex !important;
+      align-items: center;
+      margin: 0 !important;
+      padding: 1px 6px !important;
+      font-size: 9px !important;
+      line-height: 1.4 !important;
+      border-radius: 5px !important;
+      font-weight: 700 !important;
+    }
+    .popup-model-picker .model-option-name {
+      margin: 0 !important;
+      font-size: 12px !important;
+      color: #f4f5f9 !important;
+    }
+    .popup-model-picker .model-option-hint {
+      margin: 0 !important;
+      font-size: 10.5px !important;
+      color: #8f93a8 !important;
+    }
+    .popup-model-popover::-webkit-scrollbar { width: 5px; }
+    .popup-model-popover::-webkit-scrollbar-track { background: transparent; }
+    .popup-model-popover::-webkit-scrollbar-thumb { background: #363a4a; border-radius: 999px; }
+    .popup-model-popover {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: calc(100% + 7px);
+      max-height: 205px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid rgba(130, 136, 178, 0.32);
+      border-radius: 12px;
+      background: rgba(24, 26, 36, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.65),
+        0 4px 12px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .model-group-label {
+      padding: 6px 8px 3px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #7e8398;
+    }
+    .model-option {
+      width: 100%;
+      padding: 7px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #e6e8f0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .model-option:hover { background: #292c3b; }
+    .model-option.active { background: #2d3154; }
+    .model-option-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .model-option-name { font-size: 12px; font-weight: 600; color: #f4f5f9; }
+    .model-option-hint { font-size: 10.5px; color: #8f93a8; }
+    .model-badge {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .model-badge.free { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .model-badge.free- { background: rgba(52, 211, 153, 0.14); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3); }
+    .badge-star,
+    .popup-model-picker .badge-star {
+      display: inline !important;
+      margin: 0 0 0 1px !important;
+      font-size: 9.5px !important;
+      color: #ff6b6b !important;
+      font-weight: 800;
+    }
+    .model-badge.low-cost { background: rgba(96, 165, 250, 0.16); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.3); }
+    .model-badge.best { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.35); }
+    .model-badge.paid { background: rgba(148, 163, 184, 0.14); color: #b8c0cf; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .model-more-toggle {
+      margin-top: 4px;
+      padding: 6px 8px;
+      border: 0;
+      border-top: 1px solid #2b2e3b;
+      background: transparent;
+      color: #9ea3ba;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .model-more-toggle:hover { color: #fff; background: #232633; }
+
+    /* Lighter flat collapsible rows separated by subtle hairlines */
+    .more-options-divider {
+      margin: 14px 0 6px;
+      padding-top: 12px;
+      border-top: 1px solid #272a36;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #777b90;
+    }
+    .settings-accordion {
+      margin-top: 0;
+      border: 0;
+      border-bottom: 1px solid #232632;
+      border-radius: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    .accordion-trigger {
+      width: 100%;
+      padding: 10px 2px;
+      border: 0;
+      background: transparent;
+      color: #b7bac9;
+      font-size: 12px;
+      font-weight: 550;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .accordion-trigger:hover { background: transparent; color: #f0f1f6; }
+    .accordion-title-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .accordion-badge {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+    }
+    .accordion-badge.neutral {
+      background: rgba(148, 163, 184, 0.14);
+      color: #b8c0cf;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+    .accordion-chevron {
+      width: 12px;
+      height: 12px;
+      color: #7e8398;
+      flex-shrink: 0;
+      transition: transform .16s ease;
+    }
+    .settings-accordion.open .accordion-chevron { transform: rotate(90deg); }
+    .accordion-body {
+      padding: 2px 0 12px;
+      border-top: 0;
+    }
+    .save-settings-bar {
+      position: sticky;
+      bottom: -14px;
+      margin: 12px -18px -14px;
+      padding: 10px 18px 14px;
+      background: linear-gradient(to bottom, rgba(23, 24, 29, 0.72), #17181d 28%);
+      border-top: 1px solid #2b2e3b;
+      z-index: 10;
+    }
+    .save-settings-full { width: 100%; margin-top: 0; }
   </style>
 </head>
 <body>
@@ -293,7 +556,6 @@
 
   <main id="mainContent" hidden>
     <section class="view" id="settingsView" hidden>
-      <h1>Settings</h1>
       <div class="settings-tabs" role="tablist" aria-label="Settings sections">
         <button class="settings-tab" id="generalSettingsTab" type="button" role="tab" aria-controls="generalSettingsPanel" aria-selected="true">General</button>
         <button class="settings-tab" id="profileSettingsTab" type="button" role="tab" aria-controls="profileSettingsPanel" aria-selected="false">Profile</button>
@@ -318,49 +580,92 @@
             <span class="provider-name">Claude</span>
           </button>
         </div>
-        <p class="provider-note">Sidekick sends requests to the selected provider. Use that provider's own API key.</p>
-        <label class="field" for="apiKeyInput">
-          <span id="providerApiKeyLabel">Gemini API key</span>
-          <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Enter Gemini API key">
-        </label>
-        <label class="field" for="modelSelect">
-          <span id="providerModelLabel">Gemini model</span>
-          <select id="modelSelect"></select>
-        </label>
+        <div class="field">
+          <label for="apiKeyInput" style="display:block;margin-bottom:6px;color:#b7b8c2;font-size:12px" id="providerApiKeyLabel">Gemini API key</label>
+          <div class="key-input-row">
+            <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Enter Gemini API key">
+            <button class="get-key-btn" id="getApiKeyButton" type="button" title="Get Gemini API key">Get key ↗</button>
+          </div>
+        </div>
+        <div class="field">
+          <span id="providerModelLabel" style="display:block;margin-bottom:6px;color:#b7b8c2;font-size:12px">Gemini model</span>
+          <div class="popup-model-picker" id="popupModelPicker">
+            <button type="button" class="popup-model-trigger" id="popupModelTrigger" aria-expanded="false" aria-haspopup="listbox" aria-controls="popupModelPopover">
+              <span class="popup-model-trigger-left">
+                <span class="popup-model-trigger-name" id="popupModelTriggerName">Gemini 3.5 Flash-Lite</span>
+                <span class="model-badge free" id="popupModelTriggerBadge">FREE</span>
+              </span>
+              <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="transform:none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="popup-model-popover" id="popupModelPopover" role="listbox" hidden></div>
+          </div>
+          <select id="modelSelect" hidden aria-hidden="true"></select>
+        </div>
         <label class="field" id="customModelField" for="customModelInput" hidden>
           <span>Custom model name</span>
           <input type="text" id="customModelInput" placeholder="Enter model name">
         </label>
-        <label class="field" for="customInstructions">
-          <span>Custom response instructions (optional)</span>
-          <textarea id="customInstructions" placeholder="For example: Keep answers concise and include examples."></textarea>
-        </label>
-        <div class="blocked-sites-section">
-          <span class="provider-label">Web search API (optional)</span>
-          <p style="font-size:11px;color:#8c8e9c;margin:0 0 8px">Used across all providers (including Groq) for live web data & future agentic tasks.</p>
-          <label class="field" for="searchProviderSelect">
-            <span>Search provider</span>
-            <select id="searchProviderSelect">
-              <option value="tavily">Tavily (recommended, free tier)</option>
-              <option value="serper">Serper (Google Search, free credits)</option>
-              <option value="brave">Brave Search API</option>
-            </select>
-          </label>
-          <label class="field" for="searchApiKeyInput">
-            <span>Search API key</span>
-            <input type="password" id="searchApiKeyInput" autocomplete="off" placeholder="Optional — paste Tavily / Serper / Brave key">
-          </label>
-          <button class="secondary-button" id="getSearchKeyButton" type="button" style="width:100%;margin-bottom:10px">Get Tavily API key</button>
+
+        <div class="more-options-divider">More options</div>
+
+        <div class="settings-accordion" id="customInstructionsAccordion">
+          <button type="button" class="accordion-trigger" id="customInstructionsAccordionToggle" aria-expanded="false" aria-controls="customInstructionsAccordionBody">
+            <span class="accordion-title-wrap">
+              <span>Custom response instructions</span>
+              <span class="accordion-badge" id="customInstructionsBadge" hidden>Active</span>
+            </span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="accordion-body" id="customInstructionsAccordionBody" hidden>
+            <textarea id="customInstructions" style="margin-top:6px" placeholder="For example: Keep answers concise and include examples."></textarea>
+          </div>
         </div>
-        <div class="action-row">
-          <button class="secondary-button" id="getApiKeyButton" type="button">Get Gemini API key</button>
-          <button class="primary-button" id="saveSettingsButton" type="button">Save settings</button>
+
+        <div class="settings-accordion" id="webSearchAccordion">
+          <button type="button" class="accordion-trigger" id="webSearchAccordionToggle" aria-expanded="false" aria-controls="webSearchAccordionBody">
+            <span class="accordion-title-wrap">
+              <span>Web search API</span>
+              <span class="accordion-badge" id="searchKeyStatusBadge" hidden>Active</span>
+            </span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="accordion-body" id="webSearchAccordionBody" hidden>
+            <p style="font-size:11px;color:#8c8e9c;margin:8px 0 10px">Used across all providers (including Groq) for live web data & future agentic tasks.</p>
+            <label class="field" for="searchProviderSelect">
+              <span>Search provider</span>
+              <select id="searchProviderSelect">
+                <option value="tavily">Tavily (recommended, free tier)</option>
+                <option value="serper">Serper (Google Search, free credits)</option>
+                <option value="brave">Brave Search API</option>
+              </select>
+            </label>
+            <div class="field" style="margin-bottom:0">
+              <label for="searchApiKeyInput" style="display:block;margin-bottom:6px;color:#b7b8c2;font-size:12px">Search API key</label>
+              <div class="key-input-row">
+                <input type="password" id="searchApiKeyInput" autocomplete="off" placeholder="Paste key">
+                <button class="get-key-btn" id="getSearchKeyButton" type="button" title="Get Tavily API key">Get key ↗</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="status" id="settingsStatus" role="status" aria-live="polite"></div>
-        <div class="blocked-sites-section" id="blockedSitesSection">
-          <span class="provider-label">Blocked sites</span>
-          <p id="blockedSitesEmpty" style="font-size:11px;color:#8c8e9c">No permanently blocked sites.</p>
-          <div class="blocked-sites-list" id="blockedSitesList"></div>
+
+        <div class="settings-accordion" id="blockedSitesAccordion">
+          <button type="button" class="accordion-trigger" id="blockedSitesAccordionToggle" aria-expanded="false" aria-controls="blockedSitesAccordionBody">
+            <span class="accordion-title-wrap">
+              <span>Blocked sites</span>
+              <span class="accordion-badge neutral" id="blockedSitesCountBadge" hidden>0</span>
+            </span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="accordion-body" id="blockedSitesAccordionBody" hidden>
+            <p id="blockedSitesEmpty" style="font-size:11px;color:#8c8e9c;margin:8px 0 0">No permanently blocked sites.</p>
+            <div class="blocked-sites-list" id="blockedSitesList"></div>
+          </div>
+        </div>
+
+        <div class="save-settings-bar">
+          <button class="primary-button save-settings-full" id="saveSettingsButton" type="button">Save settings</button>
+          <div class="status" id="settingsStatus" role="status" aria-live="polite" style="margin-top:6px"></div>
         </div>
       </section>
       <section class="settings-panel settings-profile" id="profileSettingsPanel" role="tabpanel" aria-labelledby="profileSettingsTab" hidden>

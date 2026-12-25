@@ -17,12 +17,12 @@ const SIDEBAR_PROVIDERS = {
         logo: 'https://tse4.mm.bing.net/th/id/OIP.umfUzNjKLT1bMF25L3QPoAHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3',
         defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Free tier'],
-            ['gemini-3.5-flash', 'Gemini 3.5 Flash', 'Free tier'],
-            ['gemini-3.6-flash', 'Gemini 3.6 Flash', 'Free tier'],
-            ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Free tier (legacy)'],
-            ['gemini-2.5-pro', 'Gemini 2.5 Pro', 'Paid'],
-            ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview', 'Paid']
+            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', badge: 'FREE', hint: 'Fastest free default', group: 'Free tier' },
+            { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', badge: 'FREE', hint: 'Balanced free model', group: 'Free tier' },
+            { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', badge: 'FREE', hint: 'Newest free Flash', group: 'Free tier' },
+            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'FREE', hint: 'Legacy free tier', group: 'Free tier', extra: true },
+            { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', badge: 'BEST', hint: 'Strongest reasoning (paid)', group: 'Paid' },
+            { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'PAID', hint: 'Strong coding & math', group: 'Paid', extra: true }
         ]
     },
     openai: {
@@ -30,16 +30,16 @@ const SIDEBAR_PROVIDERS = {
         logo: 'https://img.icons8.com/ios11/1200/chatgpt.jpg',
         defaultModel: 'gpt-4.1-mini',
         models: [
-            ['gpt-6-luna', 'GPT-6 Luna', 'Low-cost (paid API)'],
-            ['gpt-4.1-mini', 'GPT-4.1 mini', 'Low-cost (paid API)'],
-            ['gpt-4.1-nano', 'GPT-4.1 nano', 'Low-cost (paid API)'],
-            ['gpt-4o-mini', 'GPT-4o mini', 'Low-cost (paid API)'],
-            ['gpt-6.2-sol', 'GPT-6.2 Sol', 'Flagship (paid)'],
-            ['gpt-6.2-astra', 'GPT-6.2 Astra', 'Flagship (paid)'],
-            ['gpt-6.1-terra', 'GPT-6.1 Terra', 'Flagship (paid)'],
-            ['gpt-4.1', 'GPT-4.1', 'Flagship (paid)'],
-            ['gpt-4o', 'GPT-4o', 'Flagship (paid)'],
-            ['o4-mini', 'o4-mini', 'Flagship (paid)']
+            { id: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'FREE*', hint: 'Free w/ data-sharing; ultra-cheap otherwise', group: 'Recommended' },
+            { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', badge: 'LOW-COST', hint: 'Best budget all-rounder', group: 'Recommended' },
+            { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', badge: 'BEST', hint: 'Top flagship quality', group: 'Flagship' },
+            { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', badge: 'PAID', hint: 'High reasoning depth', group: 'Flagship' },
+            { id: 'gpt-4o-mini', label: 'GPT-4o mini', badge: 'LOW-COST', hint: 'Fast vision + text', group: 'More models', extra: true },
+            { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano', badge: 'LOW-COST', hint: 'Ultra-light & fast', group: 'More models', extra: true },
+            { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'PAID', hint: 'Balanced flagship', group: 'More models', extra: true },
+            { id: 'o4-mini', label: 'o4-mini', badge: 'PAID', hint: 'Reasoning specialist', group: 'More models', extra: true },
+            { id: 'gpt-4.1', label: 'GPT-4.1', badge: 'PAID', hint: '1M context workhorse', group: 'More models', extra: true },
+            { id: 'gpt-4o', label: 'GPT-4o', badge: 'PAID', hint: 'Classic multimodal', group: 'More models', extra: true }
         ]
     },
     groq: {
@@ -47,11 +47,11 @@ const SIDEBAR_PROVIDERS = {
         logo: 'https://images.seeklogo.com/logo-png/60/1/groq-icon-logo-png_seeklogo-605779.png',
         defaultModel: 'openai/gpt-oss-120b',
         models: [
-            ['openai/gpt-oss-120b', 'GPT OSS 120B', 'Free tier'],
-            ['openai/gpt-oss-20b', 'GPT OSS 20B', 'Free tier'],
-            ['llama-3.3-70b-versatile', 'Llama 3.3 70B', 'Paid / Enterprise'],
-            ['llama-3.1-8b-instant', 'Llama 3.1 8B Instant', 'Paid / Enterprise'],
-            ['qwen/qwen3-32b', 'Qwen3 32B', 'Paid / Deprecated']
+            { id: 'openai/gpt-oss-120b', label: 'GPT OSS 120B', badge: 'FREE', hint: 'Best free on Groq', group: 'Free tier' },
+            { id: 'openai/gpt-oss-20b', label: 'GPT OSS 20B', badge: 'FREE', hint: 'Fastest free model', group: 'Free tier' },
+            { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', badge: 'FREE', hint: 'Great instruction following', group: 'Free tier' },
+            { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true },
+            { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true }
         ]
     },
     anthropic: {
@@ -59,9 +59,9 @@ const SIDEBAR_PROVIDERS = {
         logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Claude-ai-icon.svg/3840px-Claude-ai-icon.svg.png',
         defaultModel: 'claude-sonnet-4-5-20250929',
         models: [
-            ['claude-haiku-4-5-20251001', 'Claude Haiku 4.5', 'Lower-cost (paid)'],
-            ['claude-sonnet-4-5-20250929', 'Claude Sonnet 4.5', 'Flagship (paid)'],
-            ['claude-opus-4-1-20250805', 'Claude Opus 4.1', 'Flagship (paid)']
+            { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', badge: 'LOW-COST', hint: 'Fast & cheapest Claude', group: 'Recommended' },
+            { id: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', badge: 'BEST', hint: 'Best coding & writing', group: 'Flagship' },
+            { id: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', badge: 'PAID', hint: 'Maximum depth', group: 'Flagship', extra: true }
         ]
     }
 };
@@ -77,7 +77,12 @@ activeProviderLogo?.addEventListener('error', () => {
     activeProviderLogo.hidden = true;
     if (activeProviderDot) activeProviderDot.hidden = false;
 });
-const sidebarModelSelect = document.getElementById('sidebarModelSelect');
+const modelPicker = document.getElementById('modelPicker');
+const modelTrigger = document.getElementById('modelTrigger');
+const modelTriggerLabel = document.getElementById('modelTriggerLabel');
+const modelTriggerBadge = document.getElementById('modelTriggerBadge');
+const modelPopover = document.getElementById('modelPopover');
+let showMoreModels = false;
 const newChatButton = document.getElementById('newChatButton');
 const scrollBottomButton = document.getElementById('scrollBottomButton');
 const attachFileButton = document.getElementById('attachFileButton');
@@ -85,7 +90,26 @@ const attachFileInput = document.getElementById('attachFileInput');
 const attachmentsStrip = document.getElementById('attachmentsStrip');
 const includeScreenCheckbox = document.getElementById('includeScreenToggle');
 const webSearchCheckbox = document.getElementById('webSearchToggle');
+const webSearchLabel = document.getElementById('webSearchLabel');
 const askInputEl = document.getElementById('askInput');
+
+function hasSearchApiKey() {
+    return Boolean(String(sidebarSettings.searchApiKey || '').trim());
+}
+
+function openWebSearchSettings() {
+    const url = chrome.runtime.getURL('popup/popup.html?view=settings&expand=websearch');
+    chrome.tabs.create({ url });
+}
+
+function updateWebSearchDot() {
+    if (!webSearchLabel) return;
+    const missing = !hasSearchApiKey();
+    webSearchLabel.classList.toggle('needs-key', missing);
+    webSearchLabel.title = missing
+        ? 'Live web search needs a free API key (click to set up)'
+        : 'Search the web (auto-detects live questions; click to force on)';
+}
 const askResultEl = document.getElementById('askResult');
 const pageAttachmentChip = document.getElementById('pageAttachmentChip');
 const pageChipFavicon = document.getElementById('pageChipFavicon');
@@ -178,6 +202,24 @@ reattachPageButton?.addEventListener('click', () => {
 let sidebarSettings = { aiProvider: 'gemini' };
 let pendingFileAttachment = null; // { name, kind: 'text'|'image', text?, dataUrl? }
 
+function setBadgeContent(el, text) {
+    el.replaceChildren();
+    const s = String(text || '');
+    const starIdx = s.indexOf('*');
+    if (starIdx === -1) {
+        el.textContent = s;
+        return;
+    }
+    el.appendChild(document.createTextNode(s.slice(0, starIdx)));
+    const star = document.createElement('span');
+    star.className = 'badge-star';
+    star.textContent = '*';
+    el.appendChild(star);
+    if (starIdx + 1 < s.length) {
+        el.appendChild(document.createTextNode(s.slice(starIdx + 1)));
+    }
+}
+
 function renderProviderAndModelUI() {
     const provider = SIDEBAR_PROVIDERS[sidebarSettings.aiProvider] ? sidebarSettings.aiProvider : 'gemini';
     const config = SIDEBAR_PROVIDERS[provider];
@@ -227,7 +269,16 @@ function renderProviderAndModelUI() {
                 providerTrigger?.setAttribute('aria-expanded', 'false');
                 renderProviderAndModelUI();
                 if (!hasKey) {
-                    showStatus(`Switched to ${info.name}. Add a ${info.name} API key in Settings to send messages.`, true);
+                    showStatus(`Switched to ${info.name}. Add a ${info.name} API key to send messages.`, true);
+                    const openBtn = document.createElement('button');
+                    openBtn.type = 'button';
+                    openBtn.className = 'status-link-btn';
+                    openBtn.textContent = 'Open Settings';
+                    openBtn.addEventListener('click', () => {
+                        const url = chrome.runtime.getURL(`popup/popup.html?view=settings&provider=${encodeURIComponent(id)}`);
+                        chrome.tabs.create({ url });
+                    });
+                    globalStatus.appendChild(openBtn);
                 } else {
                     showStatus('');
                 }
@@ -236,40 +287,116 @@ function renderProviderAndModelUI() {
         });
     }
 
-    if (sidebarModelSelect) {
+    if (modelPopover && modelTriggerLabel) {
         const savedModel = sidebarSettings[`${provider}Model`] || config.defaultModel;
-        sidebarModelSelect.replaceChildren();
-        const groups = new Map();
-        let found = false;
-        config.models.forEach(([value, label, tier]) => {
-            const groupName = tier || 'Models';
-            if (!groups.has(groupName)) {
-                const optgroup = document.createElement('optgroup');
-                optgroup.label = groupName;
-                groups.set(groupName, optgroup);
-                sidebarModelSelect.appendChild(optgroup);
+        const activeEntry = config.models.find(m => m.id === savedModel);
+        modelTriggerLabel.textContent = activeEntry ? activeEntry.label : savedModel;
+        if (modelTriggerBadge) {
+            if (activeEntry?.badge) {
+                modelTriggerBadge.hidden = false;
+                const badgeCls = activeEntry.badge.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+                modelTriggerBadge.className = `model-badge ${badgeCls}`;
+                setBadgeContent(modelTriggerBadge, activeEntry.badge);
+            } else {
+                modelTriggerBadge.hidden = false;
+                modelTriggerBadge.className = 'model-badge paid';
+                modelTriggerBadge.textContent = 'CUSTOM';
             }
-            const opt = document.createElement('option');
-            opt.value = value;
-            opt.textContent = label;
-            if (value === savedModel) found = true;
-            groups.get(groupName).appendChild(opt);
-        });
-        if (savedModel && !found) {
-            const customGroup = document.createElement('optgroup');
-            customGroup.label = 'Custom';
-            const customOpt = document.createElement('option');
-            customOpt.value = savedModel;
-            customOpt.textContent = savedModel;
-            customGroup.appendChild(customOpt);
-            sidebarModelSelect.appendChild(customGroup);
         }
-        sidebarModelSelect.value = savedModel;
+
+        if (activeEntry?.extra) {
+            showMoreModels = true;
+        }
+
+        const primaryModels = config.models.filter(m => !m.extra);
+        const extraModels = config.models.filter(m => m.extra);
+        const visibleModels = showMoreModels ? config.models : primaryModels;
+
+        modelPopover.replaceChildren();
+        const renderGroup = (list) => {
+            let lastGroup = '';
+            list.forEach((m) => {
+                if (m.group && m.group !== lastGroup) {
+                    const gl = document.createElement('div');
+                    gl.className = 'model-group-label';
+                    gl.textContent = m.group;
+                    modelPopover.appendChild(gl);
+                    lastGroup = m.group;
+                }
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isActive = m.id === savedModel;
+                btn.className = 'model-option' + (isActive ? ' active' : '');
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('aria-selected', String(isActive));
+
+                const top = document.createElement('div');
+                top.className = 'model-option-top';
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'model-option-name';
+                nameSpan.textContent = isActive ? `✓ ${m.label}` : m.label;
+                top.appendChild(nameSpan);
+
+                if (m.badge) {
+                    const badge = document.createElement('span');
+                    const badgeCls = m.badge.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+                    badge.className = `model-badge ${badgeCls}`;
+                    setBadgeContent(badge, m.badge);
+                    top.appendChild(badge);
+                }
+                btn.appendChild(top);
+
+                if (m.hint) {
+                    const hint = document.createElement('span');
+                    hint.className = 'model-option-hint';
+                    hint.textContent = m.hint;
+                    btn.appendChild(hint);
+                }
+
+                btn.addEventListener('click', () => {
+                    sidebarSettings[`${provider}Model`] = m.id;
+                    chrome.storage.local.set({ [`${provider}Model`]: m.id });
+                    closeModelPopover();
+                    renderProviderAndModelUI();
+                });
+                modelPopover.appendChild(btn);
+            });
+        };
+
+        renderGroup(visibleModels);
+
+        if (savedModel && !activeEntry) {
+            const gl = document.createElement('div');
+            gl.className = 'model-group-label';
+            gl.textContent = 'Custom';
+            modelPopover.appendChild(gl);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'model-option active';
+            btn.textContent = `✓ ${savedModel}`;
+            btn.addEventListener('click', () => closeModelPopover());
+            modelPopover.appendChild(btn);
+        }
+
+        if (extraModels.length > 0) {
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'model-more-toggle';
+            toggle.textContent = showMoreModels
+                ? 'Hide extra models'
+                : `Show ${extraModels.length} more models...`;
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showMoreModels = !showMoreModels;
+                renderProviderAndModelUI();
+            });
+            modelPopover.appendChild(toggle);
+        }
     }
 }
 
 function loadSidebarProviderSettings() {
-    const keys = ['aiProvider'];
+    const keys = ['aiProvider', 'searchProvider', 'searchApiKey'];
     Object.keys(SIDEBAR_PROVIDERS).forEach((id) => {
         keys.push(`${id}ApiKey`, `${id}Model`);
     });
@@ -280,6 +407,7 @@ function loadSidebarProviderSettings() {
             sidebarSettings.aiProvider = 'gemini';
         }
         renderProviderAndModelUI();
+        updateWebSearchDot();
     });
 }
 
@@ -289,18 +417,38 @@ providerTrigger?.addEventListener('click', (event) => {
     providerTrigger.setAttribute('aria-expanded', String(expanded));
 });
 
+function closeModelPopover() {
+    modelPicker?.classList.remove('open');
+    if (modelPopover) modelPopover.hidden = true;
+    modelTrigger?.setAttribute('aria-expanded', 'false');
+}
+
+modelTrigger?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const willOpen = Boolean(modelPopover?.hidden);
+    if (willOpen) {
+        modelPicker?.classList.add('open');
+        modelPopover.hidden = false;
+        modelTrigger.setAttribute('aria-expanded', 'true');
+    } else {
+        closeModelPopover();
+    }
+});
+
 document.addEventListener('click', (event) => {
     if (providerSwitcher?.classList.contains('expanded') && !providerSwitcher.contains(event.target)) {
         providerSwitcher.classList.remove('expanded');
         providerTrigger?.setAttribute('aria-expanded', 'false');
     }
+    if (modelPopover && !modelPopover.hidden && !modelPicker?.contains(event.target)) {
+        closeModelPopover();
+    }
 });
 
-sidebarModelSelect?.addEventListener('change', () => {
-    const provider = SIDEBAR_PROVIDERS[sidebarSettings.aiProvider] ? sidebarSettings.aiProvider : 'gemini';
-    const model = sidebarModelSelect.value;
-    sidebarSettings[`${provider}Model`] = model;
-    chrome.storage.local.set({ [`${provider}Model`]: model });
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && modelPopover && !modelPopover.hidden) {
+        closeModelPopover();
+    }
 });
 
 function autoResizeComposer() {
@@ -383,7 +531,15 @@ function renderAttachmentsStrip() {
 }
 
 includeScreenCheckbox?.addEventListener('change', renderAttachmentsStrip);
-webSearchCheckbox?.addEventListener('change', renderAttachmentsStrip);
+webSearchCheckbox?.addEventListener('change', () => {
+    if (webSearchCheckbox.checked && !hasSearchApiKey()) {
+        webSearchCheckbox.checked = false;
+        renderAttachmentsStrip();
+        openWebSearchSettings();
+        return;
+    }
+    renderAttachmentsStrip();
+});
 
 attachFileButton?.addEventListener('click', () => {
     attachFileInput?.click();
@@ -562,6 +718,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
             if (key === 'aiProvider' || key.endsWith('ApiKey') || key.endsWith('Model')) {
                 sidebarSettings[key] = changes[key].newValue;
                 providerChanged = true;
+            }
+            if (key === 'searchApiKey' || key === 'searchProvider') {
+                sidebarSettings[key] = changes[key].newValue;
+                updateWebSearchDot();
             }
         }
         if (providerChanged) {
@@ -1998,38 +2158,44 @@ async function submitChatQuestion() {
         renderAttachmentsStrip();
 
         let webSearchBlock = '';
+        let missingSearchKeyNotice = false;
         const runWebSearch = forceWebSearch || shouldAutoWebSearch(questionForPrompt);
         if (runWebSearch) {
-            assistantMessage.textContent = 'Searching the web...';
-            button.title = 'Searching the web...';
-            const searchRes = await requestWebSearch(questionForPrompt);
-            if (
-                requestVersion !== pageContextVersion ||
-                activeTab?.id !== requestTabId ||
-                !assistantMessage.isConnected
-            ) {
-                return;
-            }
-            if (searchRes.results?.length || searchRes.answer) {
-                const parts = [];
-                if (searchRes.answer) {
-                    parts.push(`Quick summary: ${searchRes.answer}`);
-                }
-                if (searchRes.results?.length) {
-                    parts.push(
-                        searchRes.results
-                            .map((r, i) => `${i + 1}. ${r.title}\n   URL: ${r.url}${r.snippet ? `\n   Snippet: ${r.snippet}` : ''}`)
-                            .join('\n\n')
-                    );
-                }
-                webSearchBlock = `[WEB_SEARCH_RESULTS] (live web search via ${searchRes.provider || 'search API'} — cite relevant URLs as Markdown links when useful; do not invent facts beyond these results)\n${parts.join('\n\n')}`;
+            if (!hasSearchApiKey()) {
+                missingSearchKeyNotice = true;
+                webSearchBlock = '[WEB_SEARCH_RESULTS]\nNo Web Search API key is configured. Tell the user briefly that live web search requires adding a free Search API key (Tavily, Serper, or Brave) in Sidekick Settings, and do not invent current numbers.';
             } else {
-                const searchErr = searchRes.error || 'empty';
-                showStatus(`Web search: ${searchErr}`, true);
-                webSearchBlock = `[WEB_SEARCH_RESULTS]\nNo live web search results were available (${searchErr}). Tell the user plainly if live data is required, mention that exact reason briefly, and do not invent current numbers.`;
+                assistantMessage.textContent = 'Searching the web...';
+                button.title = 'Searching the web...';
+                const searchRes = await requestWebSearch(questionForPrompt);
+                if (
+                    requestVersion !== pageContextVersion ||
+                    activeTab?.id !== requestTabId ||
+                    !assistantMessage.isConnected
+                ) {
+                    return;
+                }
+                if (searchRes.results?.length || searchRes.answer) {
+                    const parts = [];
+                    if (searchRes.answer) {
+                        parts.push(`Quick summary: ${searchRes.answer}`);
+                    }
+                    if (searchRes.results?.length) {
+                        parts.push(
+                            searchRes.results
+                                .map((r, i) => `${i + 1}. ${r.title}\n   URL: ${r.url}${r.snippet ? `\n   Snippet: ${r.snippet}` : ''}`)
+                                .join('\n\n')
+                        );
+                    }
+                    webSearchBlock = `[WEB_SEARCH_RESULTS] (live web search via ${searchRes.provider || 'search API'} — cite relevant URLs as Markdown links when useful; do not invent facts beyond these results)\n${parts.join('\n\n')}`;
+                } else {
+                    const searchErr = searchRes.error || 'empty';
+                    showStatus(`Web search: ${searchErr}`, true);
+                    webSearchBlock = `[WEB_SEARCH_RESULTS]\nNo live web search results were available (${searchErr}). Tell the user plainly if live data is required, mention that exact reason briefly, and do not invent current numbers.`;
+                }
+                assistantMessage.textContent = 'Thinking...';
+                button.title = 'Thinking...';
             }
-            assistantMessage.textContent = 'Thinking...';
-            button.title = 'Thinking...';
         }
 
         let effectiveImageUrl = screenshotDataUrl || (fileAttachment?.kind === 'image' ? fileAttachment.dataUrl : null);
@@ -2080,6 +2246,20 @@ async function submitChatQuestion() {
         }
 
         renderAssistantResponse(answer, assistantMessage);
+        if (missingSearchKeyNotice && assistantMessage.isConnected) {
+            const card = document.createElement('div');
+            card.className = 'inline-setup-card';
+            const text = document.createElement('span');
+            text.textContent = 'Add a free Search API key (Tavily / Serper / Brave) to enable live web search.';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'inline-setup-btn';
+            btn.textContent = 'Add Search Key';
+            btn.addEventListener('click', openWebSearchSettings);
+            card.append(text, btn);
+            assistantMessage.appendChild(card);
+            result.scrollTop = result.scrollHeight;
+        }
     } catch (error) {
         if (
             requestVersion !== undefined &&
