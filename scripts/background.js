@@ -40,6 +40,124 @@ chrome.sidePanel.setPanelBehavior({
     console.error('[Sidekick] Could not restore popup toolbar behavior:', error);
 });
 
+const AUTO_MODEL_CATALOG = [
+    // Free / economy models (enabled by default in Automatic mode)
+    { provider: 'gemini', model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', tier: 'light', vision: true, largeCtx: true, defaultEnabled: true },
+    { provider: 'gemini', model: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', tier: 'balanced', vision: true, largeCtx: true, defaultEnabled: true },
+    { provider: 'gemini', model: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', tier: 'balanced', vision: true, largeCtx: true, defaultEnabled: true },
+    { provider: 'groq', model: 'openai/gpt-oss-120b', label: 'GPT OSS 120B', tier: 'balanced', vision: false, largeCtx: false, defaultEnabled: true },
+    { provider: 'groq', model: 'openai/gpt-oss-20b', label: 'GPT OSS 20B', tier: 'light', vision: false, largeCtx: false, defaultEnabled: true },
+    { provider: 'groq', model: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', tier: 'light', vision: false, largeCtx: false, defaultEnabled: true },
+    { provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna', tier: 'light', vision: true, largeCtx: true, defaultEnabled: true },
+    // Paid / flagship models (user opts in under Settings -> More options -> Automatic models)
+    { provider: 'gemini', model: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'gemini', model: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'openai', model: 'gpt-4.1-mini', label: 'GPT-4.1 mini', tier: 'balanced', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'openai', model: 'gpt-4o-mini', label: 'GPT-4o mini', tier: 'light', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'openai', model: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'openai', model: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'openai', model: 'gpt-4o', label: 'GPT-4o', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'anthropic', model: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', tier: 'light', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'anthropic', model: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false },
+    { provider: 'anthropic', model: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', tier: 'heavy', vision: true, largeCtx: true, defaultEnabled: false }
+];
+
+const autoModelCooldowns = new Map(); // key -> expiresAt timestamp (session memory only)
+
+function markModelCooldown(provider, model, ms = 5 * 60 * 1000) {
+    if (!provider || !model) return;
+    autoModelCooldowns.set(`${provider}:${model}`, Date.now() + ms);
+}
+
+function isModelInCooldown(provider, model) {
+    const key = `${provider}:${model}`;
+    const until = autoModelCooldowns.get(key);
+    if (!until) return false;
+    if (Date.now() >= until) {
+        autoModelCooldowns.delete(key);
+        return false;
+    }
+    return true;
+}
+
+function getEnabledAutoModelSet(settings) {
+    if (Array.isArray(settings?.sidekickAutoModels)) {
+        return new Set(settings.sidekickAutoModels);
+    }
+    return new Set(
+        AUTO_MODEL_CATALOG
+            .filter(m => m.defaultEnabled)
+            .map(m => `${m.provider}:${m.model}`)
+    );
+}
+
+function classifyPromptComplexity(promptText = '') {
+    const len = promptText.length;
+    if (len > 18000) return 'heavy';
+    // Check explicit user request complexity cues
+    const reqIdx = promptText.lastIndexOf('[USER_REQUEST]');
+    const userReq = (reqIdx !== -1 ? promptText.slice(reqIdx) : promptText).toLowerCase();
+    if (/\b(?:debug|refactor|architecture|prove|derive|step[- ]by[- ]step|algorithm|complex|deep\s+dive|compare\s+in\s+detail|full\s+code|implement|write\s+a\s+complete|math|integral|laplace|differential)\b/.test(userReq)) {
+        return 'heavy';
+    }
+    if (len < 6000 && userReq.length < 180) {
+        return 'light';
+    }
+    return 'balanced';
+}
+
+function buildAutoCandidateChain(settings, { hasImage = false, promptLength = 0, promptText = '' } = {}) {
+    const isLarge = promptLength > 18000;
+    const complexity = classifyPromptComplexity(promptText || 'x'.repeat(Math.min(promptLength, 20000)));
+    const enabledSet = getEnabledAutoModelSet(settings);
+
+    const tierOrder = complexity === 'heavy'
+        ? { heavy: 0, balanced: 1, light: 2 }
+        : complexity === 'light'
+            ? { light: 0, balanced: 1, heavy: 2 }
+            : { balanced: 0, light: 1, heavy: 2 };
+
+    const eligible = AUTO_MODEL_CATALOG.filter((m) => {
+        const key = settings[`${m.provider}ApiKey`];
+        if (!key || !String(key).trim()) return false;
+        if (!enabledSet.has(`${m.provider}:${m.model}`)) return false;
+        if (hasImage && !m.vision) return false;
+        if (isLarge && !m.largeCtx) return false;
+        return true;
+    });
+
+    // Prefer non-cooled-down models, sorted by task-complexity tier.
+    const sorted = [...eligible].sort((a, b) => {
+        const aCool = isModelInCooldown(a.provider, a.model) ? 1 : 0;
+        const bCool = isModelInCooldown(b.provider, b.model) ? 1 : 0;
+        if (aCool !== bCool) return aCool - bCool;
+        return (tierOrder[a.tier] ?? 2) - (tierOrder[b.tier] ?? 2);
+    });
+
+    // Safety net: if user unchecked everything for a vision/large task, fall back to any keyed vision/largeCtx model.
+    if (!sorted.length) {
+        for (const m of AUTO_MODEL_CATALOG) {
+            const key = settings[`${m.provider}ApiKey`];
+            if (!key || !String(key).trim()) continue;
+            if (hasImage && !m.vision) continue;
+            if (isLarge && !m.largeCtx) continue;
+            sorted.push(m);
+        }
+    }
+
+    return sorted.slice(0, 5).map((m) => ({
+        provider: m.provider,
+        model: m.model,
+        apiKey: String(settings[`${m.provider}ApiKey`]).trim(),
+        label: m.label
+    }));
+}
+
+function shouldAutoFallbackError(errorMessage) {
+    const msg = String(errorMessage || '').toLowerCase();
+    return /rate limit|too many requests|too large|exceeding|does not exist|not found|unavailable|overloaded|busy|quota|billing|vision|image|cannot read|empty response|503|429|413|404/.test(msg);
+}
+
 chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== 'ASK_AI_STREAM') return;
 
@@ -148,6 +266,72 @@ chrome.runtime.onConnect.addListener((port) => {
                 const prompt = customInstructions
                     ? `${message.prompt}\n\n[USER_PREFERENCES]\nApply these personal preferences only where they do not override factual accuracy, safety, or the active task format:\n${customInstructions}`
                     : message.prompt;
+                const imageDataUrl = typeof message.imageDataUrl === 'string' ? message.imageDataUrl : null;
+
+                if (message.autoMode === true) {
+                    const candidates = buildAutoCandidateChain(settings, {
+                        hasImage: Boolean(imageDataUrl),
+                        promptLength: prompt.length,
+                        promptText: prompt
+                    });
+                    if (!candidates.length) {
+                        send({
+                            type: 'error',
+                            error: { message: 'No API keys configured. Add at least one provider API key in Sidekick Settings.' }
+                        });
+                        return;
+                    }
+
+                    let lastError = null;
+                    for (let i = 0; i < candidates.length; i += 1) {
+                        if (controller.signal.aborted) return;
+                        const candidate = candidates[i];
+                        if (i > 0) {
+                            send({ type: 'status', text: `Switching to ${candidate.label}...` });
+                        }
+                        let emittedAny = false;
+                        try {
+                            const result = await streamAI(
+                                prompt,
+                                candidate.apiKey,
+                                candidate.model,
+                                candidate.provider,
+                                (text) => {
+                                    emittedAny = true;
+                                    send({ type: 'chunk', text });
+                                },
+                                controller.signal,
+                                0,
+                                imageDataUrl
+                            );
+                            if (controller.signal.aborted) return;
+                            if (!result.error) {
+                                send({ type: 'complete', provider: candidate.provider, model: candidate.model });
+                                return;
+                            }
+                            lastError = result.error;
+                            // Silent session cooldown so Automatic skips rate-limited/dead models next turn.
+                            if (/rate limit|quota|billing|429|404|does not exist/i.test(result.error.message || '')) {
+                                markModelCooldown(candidate.provider, candidate.model, 5 * 60 * 1000);
+                            }
+                            if (emittedAny || !shouldAutoFallbackError(result.error.message)) {
+                                break;
+                            }
+                        } catch (error) {
+                            if (controller.signal.aborted) return;
+                            lastError = { message: error.message || `${candidate.provider} request failed.` };
+                            if (emittedAny || !shouldAutoFallbackError(lastError.message)) {
+                                break;
+                            }
+                        }
+                    }
+
+                    send({
+                        type: 'error',
+                        error: lastError || { message: 'All configured models failed. Check your API keys and limits.' }
+                    });
+                    return;
+                }
 
                 try {
                     const result = await streamAI(
@@ -158,7 +342,7 @@ chrome.runtime.onConnect.addListener((port) => {
                         (text) => send({ type: 'chunk', text }),
                         controller.signal,
                         0,
-                        typeof message.imageDataUrl === 'string' ? message.imageDataUrl : null
+                        imageDataUrl
                     );
 
                     if (controller.signal.aborted) return;
@@ -2315,7 +2499,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             'groqModel',
             'anthropicApiKey',
             'anthropicModel',
-            'sidekickCustomInstructions'
+            'sidekickCustomInstructions',
+            'sidekickAutoModels'
         ],
         async (settings) => {
             if (chrome.runtime.lastError) {

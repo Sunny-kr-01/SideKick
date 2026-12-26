@@ -539,6 +539,70 @@
       z-index: 10;
     }
     .save-settings-full { width: 100%; margin-top: 0; }
+    .provider-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .provider-header-row .provider-label { margin-bottom: 0; }
+    .auto-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border: 1px solid #3f4359;
+      border-radius: 999px;
+      background: #222532;
+      color: #c6c9da;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .14s ease, border-color .14s ease, color .14s ease;
+    }
+    .auto-mode-pill:hover { background: #2c3042; color: #fff; }
+    .auto-mode-pill[aria-pressed="true"] {
+      border-color: #7c83f7;
+      background: rgba(115, 120, 223, 0.24);
+      color: #e4e7ff;
+    }
+    .auto-models-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0 8px;
+    }
+    .auto-models-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 190px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .auto-model-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      background: #20222c;
+      font-size: 11.5px;
+      color: #e2e4ee;
+      cursor: pointer;
+    }
+    .auto-model-row:hover { background: #282b38; }
+    .auto-model-row-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .auto-model-row-left input { width: auto; height: auto; accent-color: #7378df; margin: 0; }
+    .auto-model-row-left span { margin: 0 !important; color: #e2e4ee !important; font-size: 11.5px !important; }
   </style>
 </head>
 <body>
@@ -561,7 +625,12 @@
         <button class="settings-tab" id="profileSettingsTab" type="button" role="tab" aria-controls="profileSettingsPanel" aria-selected="false">Profile</button>
       </div>
       <section class="settings-panel" id="generalSettingsPanel" role="tabpanel" aria-labelledby="generalSettingsTab">
-        <span class="provider-label">AI provider</span>
+        <div class="provider-header-row">
+          <span class="provider-label">AI provider</span>
+          <button type="button" class="auto-mode-pill" id="popupAutoModeToggle" aria-pressed="false" title="Enable Automatic multi-provider routing in Ask AI sidebar (does not overwrite your selected model)">
+            <span>Automatic</span>
+          </button>
+        </div>
         <div class="provider-options" role="group" aria-label="AI provider">
           <button class="provider-button" type="button" data-provider="gemini" aria-label="Gemini" title="Gemini" aria-pressed="true">
             <img class="provider-logo" src="https://tse4.mm.bing.net/th/id/OIP.umfUzNjKLT1bMF25L3QPoAHaHa?r=0&rs=1&amp;pid=ImgDetMain&amp;o=7&amp;rm=3" alt="">
@@ -607,6 +676,20 @@
         </label>
 
         <div class="more-options-divider">More options</div>
+
+        <div class="settings-accordion" id="autoModelsAccordion">
+          <button type="button" class="accordion-trigger" id="autoModelsAccordionToggle" aria-expanded="false" aria-controls="autoModelsAccordionBody">
+            <span class="accordion-title-wrap">
+              <span>Automatic models</span>
+              <span class="accordion-badge" id="autoModelsCountBadge">7</span>
+            </span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="accordion-body" id="autoModelsAccordionBody" hidden>
+            <p style="font-size:10.5px;color:#8f93a8;margin:4px 0 8px">Free models are selected by default. Check any paid models you have access to.</p>
+            <div class="auto-models-list" id="autoModelsList"></div>
+          </div>
+        </div>
 
         <div class="settings-accordion" id="customInstructionsAccordion">
           <button type="button" class="accordion-trigger" id="customInstructionsAccordionToggle" aria-expanded="false" aria-controls="customInstructionsAccordionBody">

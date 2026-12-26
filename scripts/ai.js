@@ -2,6 +2,12 @@ function formatAIErrorMessage(errorMessage, provider) {
     const detail = typeof errorMessage === 'string'
         ? errorMessage.trim()
         : String(errorMessage || '');
+
+    // Don't double-wrap messages that were already formatted cleanly in streamAI().
+    if (/^(?:\*\*Message too large|Rate limit reached for )/.test(detail)) {
+        return detail;
+    }
+
     const normalized = detail.toLowerCase();
     const providerNames = {
         gemini: 'Google Gemini',
@@ -34,6 +40,19 @@ function formatAIErrorMessage(errorMessage, provider) {
         return withDetails(
             `The ${providerName} API key was rejected. Check that the key is correct, active, and saved in Sidekick Settings.`
         );
+    }
+
+    // Detect "Request too large / Limit X, Requested Y" BEFORE generic billing/quota regex
+    // (Groq appends "console.groq.com/settings/billing" to 413 TPM errors).
+    const tooLargeMatch = detail.match(/limit\s+(\d+)[,\s]+requested\s+(\d+)/i);
+    if (tooLargeMatch || /request too large|payload too large|context[_ -]length|http 413|\b413\b/.test(normalized)) {
+        if (tooLargeMatch) {
+            const limit = Number(tooLargeMatch[1]);
+            const requested = Number(tooLargeMatch[2]);
+            const fmt = (n) => n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+            return `**Message too large for ${providerName}:** this request was **${fmt(requested)} tokens**, exceeding the model's **${fmt(limit)} tokens/min** limit.\n\n**How to fix:** Start a new chat, detach the page context, or switch to **Gemini 3.5 Flash-Lite** (1M context, free).`;
+        }
+        return `**Message too large for ${providerName}.** Try starting a new chat, detaching the page context, or switching to a larger-context model like **Gemini 3.5 Flash-Lite**.`;
     }
 
     if (
@@ -241,6 +260,87 @@ async function askAI(prompt, apiKey, model, provider, imageDataUrl) {
     }
 }
 
+function formatResetHuman(raw) {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    // Parse ISO timestamp (Anthropic)
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        const diffMs = new Date(s).getTime() - Date.now();
+        if (!Number.isFinite(diffMs) || diffMs <= 0) return '< 1m';
+        const totalMin = Math.floor(diffMs / 60000);
+        const days = Math.floor(totalMin / (60 * 24));
+        const hrs = Math.floor((totalMin % (60 * 24)) / 60);
+        const mins = totalMin % 60;
+        if (days > 0) return hrs > 0 ? `${days}d ${hrs}h` : `${days}d`;
+        if (hrs > 0) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+        return totalMin >= 1 ? `${totalMin}m` : '< 1m';
+    }
+    // Parse duration strings like "471h43m43.111s", "54m3.361s", "53.34s", "1m2s"
+    const hMatch = s.match(/(\d+(?:\.\d+)?)h/i);
+    const mMatch = s.match(/(\d+(?:\.\d+)?)m/i);
+    const sMatch = s.match(/(\d+(?:\.\d+)?)s/i);
+    if (hMatch || mMatch || sMatch) {
+        const totalSec = (hMatch ? Number(hMatch[1]) * 3600 : 0) +
+            (mMatch ? Number(mMatch[1]) * 60 : 0) +
+            (sMatch ? Number(sMatch[1]) : 0);
+        if (totalSec <= 0) return '< 1m';
+        const totalMin = Math.floor(totalSec / 60);
+        const days = Math.floor(totalMin / (60 * 24));
+        const hrs = Math.floor((totalMin % (60 * 24)) / 60);
+        const mins = totalMin % 60;
+        if (days > 0) return hrs > 0 ? `${days}d ${hrs}h` : `${days}d`;
+        if (hrs > 0) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+        return totalMin >= 1 ? `${totalMin}m` : '< 1m';
+    }
+    // Plain number (Retry-After seconds)
+    if (/^\d+(?:\.\d+)?$/.test(s)) {
+        const secs = Number(s);
+        if (secs < 60) return '< 1m';
+        const mins = Math.round(secs / 60);
+        if (mins < 60) return `${mins}m`;
+        const hrs = Math.floor(mins / 60);
+        return `${hrs}h`;
+    }
+    return s;
+}
+
+function extractRateLimits(headers, provider) {
+    if (!headers || typeof headers.get !== 'function') return null;
+
+    const num = (name) => {
+        const raw = headers.get(name);
+        if (raw === null || raw === '') return null;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? parsed : null;
+    };
+
+    const str = (name) => {
+        const raw = headers.get(name);
+        return raw ? String(raw).trim() : '';
+    };
+
+    if (provider === 'anthropic') {
+        const reqLimit = num('anthropic-ratelimit-requests-limit');
+        const reqRemaining = num('anthropic-ratelimit-requests-remaining');
+        const reqReset = str('anthropic-ratelimit-requests-reset');
+        const tokLimit = num('anthropic-ratelimit-tokens-limit');
+        const tokRemaining = num('anthropic-ratelimit-tokens-remaining');
+        const tokReset = str('anthropic-ratelimit-tokens-reset');
+        if (reqLimit === null && tokLimit === null) return null;
+        return { reqLimit, reqRemaining, reqReset, tokLimit, tokRemaining, tokReset };
+    }
+
+    // OpenAI & Groq standard rate-limit headers
+    const reqLimit = num('x-ratelimit-limit-requests');
+    const reqRemaining = num('x-ratelimit-remaining-requests');
+    const reqReset = str('x-ratelimit-reset-requests');
+    const tokLimit = num('x-ratelimit-limit-tokens');
+    const tokRemaining = num('x-ratelimit-remaining-tokens');
+    const tokReset = str('x-ratelimit-reset-tokens');
+    if (reqLimit === null && tokLimit === null) return null;
+    return { reqLimit, reqRemaining, reqReset, tokLimit, tokRemaining, tokReset };
+}
+
 async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCount = 0, imageDataUrl = null) {
     let url;
     let headers = { 'Content-Type': 'application/json' };
@@ -278,7 +378,8 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
         body = {
             model,
             messages: [{ role: 'user', content }],
-            stream: true
+            stream: true,
+            stream_options: { include_usage: true }
         };
     } else if (provider === 'anthropic') {
         url = 'https://api.anthropic.com/v1/messages';
@@ -358,13 +459,41 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
                 return {};
             }
 
+            const errRateLimits = extractRateLimits(response.headers, provider);
+            if (response.status === 429) {
+                const lowerErr = String(errorMessage || '').toLowerCase();
+                // Distinguish hard quota/billing exhaustion (e.g. OpenAI "You exceeded your current quota")
+                // from a short-lived rate limit.
+                if (/insufficient_quota|exceeded your current quota|billing|credits? exhausted|hard limit/.test(lowerErr)) {
+                    return {
+                        error: { message: errorMessage },
+                        rateLimits: errRateLimits
+                    };
+                }
+                const retryAfter = response.headers.get('retry-after') ||
+                    errRateLimits?.tokReset ||
+                    errRateLimits?.reqReset ||
+                    '';
+                const waitLabel = formatResetHuman(retryAfter);
+                const friendlyMsg = waitLabel
+                    ? `Rate limit reached for ${model} — resets in about ${waitLabel}. Please retry shortly or switch to another model.`
+                    : `Rate limit reached for ${model}. Your account may not have access or hit a temporary limit — try another model.`;
+                return {
+                    error: { message: friendlyMsg },
+                    rateLimits: errRateLimits
+                };
+            }
+
             return {
                 error: {
                     message: errorMessage ||
                         `AI API request failed (HTTP ${response.status}).`
-                }
+                },
+                rateLimits: errRateLimits
             };
         }
+
+        const rateLimits = extractRateLimits(response.headers, provider);
 
         if (!response.body) {
             return {
@@ -378,6 +507,7 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
         const decoder = new TextDecoder();
         let buffer = '';
         let receivedText = false;
+        let usage = null;
 
         const handleEvent = (line) => {
             if (!line.startsWith('data:')) return;
@@ -398,6 +528,33 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
                 event.error?.message ||
                 event.response?.error?.message;
             if (eventError) throw new Error(eventError);
+
+            // Capture provider token usage metadata when available.
+            if (provider === 'gemini' && event.usageMetadata) {
+                const um = event.usageMetadata;
+                usage = {
+                    inputTokens: Number(um.promptTokenCount) || 0,
+                    outputTokens: Number(um.candidatesTokenCount) || 0,
+                    totalTokens: Number(um.totalTokenCount) || ((Number(um.promptTokenCount) || 0) + (Number(um.candidatesTokenCount) || 0))
+                };
+            } else if ((provider === 'openai' || provider === 'groq') && event.usage) {
+                const u = event.usage;
+                usage = {
+                    inputTokens: Number(u.prompt_tokens) || 0,
+                    outputTokens: Number(u.completion_tokens) || 0,
+                    totalTokens: Number(u.total_tokens) || ((Number(u.prompt_tokens) || 0) + (Number(u.completion_tokens) || 0))
+                };
+            } else if (provider === 'anthropic') {
+                if (event.type === 'message_start' && event.message?.usage) {
+                    const prevOut = usage?.outputTokens || 0;
+                    const inp = Number(event.message.usage.input_tokens) || 0;
+                    usage = { inputTokens: inp, outputTokens: prevOut, totalTokens: inp + prevOut };
+                } else if (event.type === 'message_delta' && event.usage) {
+                    const prevIn = usage?.inputTokens || 0;
+                    const out = Number(event.usage.output_tokens) || 0;
+                    usage = { inputTokens: prevIn, outputTokens: out, totalTokens: prevIn + out };
+                }
+            }
 
             let text = '';
             if (provider === 'gemini') {
@@ -451,7 +608,7 @@ async function streamAI(prompt, apiKey, model, provider, onText, signal, retryCo
             };
         }
 
-        return {};
+        return { usage, rateLimits };
     } catch (error) {
         if (signal?.aborted) return {};
 

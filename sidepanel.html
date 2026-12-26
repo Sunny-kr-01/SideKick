@@ -181,6 +181,12 @@
       opacity: 0.55;
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
     .header-icon-btn {
       width: 30px;
       height: 30px;
@@ -588,6 +594,69 @@
       cursor: pointer;
     }
     .inline-setup-btn:hover { background: rgba(245, 158, 11, 0.3); color: #fff; }
+    .attach-menu-anchor {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .attach-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 10px);
+      width: 215px;
+      padding: 6px;
+      border: 1px solid rgba(130, 136, 178, 0.32);
+      border-radius: 12px;
+      background: rgba(24, 26, 36, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.65),
+        0 4px 12px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 65;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .attach-menu-item {
+      width: 100%;
+      padding: 8px 9px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #e6e8f0;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .attach-menu-item:hover { background: #292c3b; color: #fff; }
+    .attach-menu-item.muted { opacity: 0.58; }
+    .attach-menu-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .attach-menu-item svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.9; }
+    .attach-menu-refresh {
+      padding: 2px 6px;
+      border: 1px solid #484c66;
+      border-radius: 5px;
+      background: #232635;
+      color: #c8cdf8;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .attach-menu-refresh:hover { background: #333750; color: #fff; }
+    /* model-quota-tag removed */
     .sr-only {
       position: absolute;
       width: 1px;
@@ -610,8 +679,10 @@
     .model-trigger {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      max-width: 215px;
+      gap: 5px;
+      max-width: 195px;
+      min-width: 0;
+      flex-shrink: 1;
       height: 28px;
       padding: 0 8px;
       border: 1px solid #484c87;
@@ -726,6 +797,7 @@
     }
     .model-badge.free { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.3); }
     .model-badge.free- { background: rgba(52, 211, 153, 0.14); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3); }
+    .model-badge.auto { background: rgba(129, 140, 248, 0.18); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.38); }
     .badge-star { color: #ff6b6b; font-weight: 800; margin-left: 1px; }
     .model-badge.low-cost { background: rgba(96, 165, 250, 0.16); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.3); }
     .model-badge.best { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.35); }
@@ -832,9 +904,11 @@
       </div>
     </div>
 
-    <button type="button" class="header-icon-btn" id="newChatButton" title="New conversation" aria-label="New conversation">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    <div class="header-actions">
+      <button type="button" class="header-icon-btn" id="newChatButton" title="New conversation" aria-label="New conversation">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
   </header>
 
   <main id="mainContent">
@@ -870,23 +944,44 @@
 
         <div class="composer-toolbar">
           <div class="composer-tools-left">
-            <button type="button" class="tool-icon-btn" id="reattachPageButton" hidden title="Attach current page context" aria-label="Attach current page context">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v6h6M12 18v-6m-3 3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            </button>
+            <div class="attach-menu-anchor" id="attachMenuAnchor">
+              <button type="button" class="tool-icon-btn" id="attachMenuButton" aria-expanded="false" aria-controls="attachMenu" title="Attachments & context" aria-label="Attachments and context">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m21.44 11.05-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.48a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="attach-menu" id="attachMenu" role="menu" hidden>
+                <button type="button" class="attach-menu-item" id="attachFileButton" role="menuitem">
+                  <span class="attach-menu-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Attach file or image...</span>
+                  </span>
+                </button>
+                <button type="button" class="attach-menu-item" id="screenMenuButton" role="menuitem">
+                  <span class="attach-menu-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M8.5 11.2a1 1 0 0 1 1-1h.7l.7-.9h2.2l.7.9h.7a1 1 0 0 1 1 1v3.6a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3.6Z" fill="currentColor"/>
+                      <circle cx="12" cy="13" r="1.4" fill="#181a24"/>
+                    </svg>
+                    <span>Screenshot</span>
+                  </span>
+                  <span id="screenMenuCheck" style="color:#86efac;font-size:12px" hidden>✓</span>
+                </button>
+                <button type="button" class="attach-menu-item" id="reattachPageButton" role="menuitem">
+                  <span class="attach-menu-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v6h6" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span id="reattachPageLabel">Attach page context</span>
+                  </span>
+                  <span class="attach-menu-refresh" id="refreshPageContextBtn" hidden>Refresh</span>
+                </button>
+              </div>
+            </div>
 
             <label class="tool-icon-btn" id="webSearchLabel" title="Search the web (auto-detects live questions; click to force on)">
               <input type="checkbox" id="webSearchToggle" class="sr-only">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" stroke="currentColor" stroke-width="1.8"/></svg>
             </label>
 
-            <label class="tool-icon-btn" id="screenToggleLabel" title="Include screen (one-time screenshot, auto-resets off after sending)">
-              <input type="checkbox" id="includeScreenToggle" class="sr-only">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
-            </label>
-
-            <button type="button" class="tool-icon-btn" id="attachFileButton" title="Attach text/code file or image (sent with this question only)" aria-label="Attach file or image">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m21.44 11.05-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.48a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
+            <input type="checkbox" id="includeScreenToggle" class="sr-only">
             <input type="file" id="attachFileInput" class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.markdown,.json,.csv,.xml,.html,.css,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.yaml,.yml,.log,.sh">
           </div>
 

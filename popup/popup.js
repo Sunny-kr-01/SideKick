@@ -28,6 +28,83 @@ const customInstructionsBadge = document.getElementById('customInstructionsBadge
 const customInstructionsAccordion = document.getElementById('customInstructionsAccordion');
 const customInstructionsAccordionToggle = document.getElementById('customInstructionsAccordionToggle');
 const customInstructionsAccordionBody = document.getElementById('customInstructionsAccordionBody');
+const popupAutoModeToggle = document.getElementById('popupAutoModeToggle');
+const autoModelsAccordion = document.getElementById('autoModelsAccordion');
+const autoModelsAccordionToggle = document.getElementById('autoModelsAccordionToggle');
+const autoModelsAccordionBody = document.getElementById('autoModelsAccordionBody');
+const autoModelsCountBadge = document.getElementById('autoModelsCountBadge');
+const autoModelsList = document.getElementById('autoModelsList');
+let enabledAutoModels = [];
+
+function getDefaultAutoModels() {
+    const defaults = [];
+    Object.entries(providers).forEach(([prov, cfg]) => {
+        cfg.models.forEach((m) => {
+            if (m.badge === 'FREE' || m.badge === 'FREE*') {
+                defaults.push(`${prov}:${m.id}`);
+            }
+        });
+    });
+    return defaults;
+}
+
+function renderAutoModelsChecklist() {
+    if (!autoModelsList) return;
+    autoModelsList.replaceChildren();
+    let count = 0;
+
+    Object.entries(providers).forEach(([prov, cfg]) => {
+        cfg.models.forEach((m) => {
+            const key = `${prov}:${m.id}`;
+            const checked = enabledAutoModels.includes(key);
+            if (checked) count += 1;
+
+            const row = document.createElement('label');
+            row.className = 'auto-model-row';
+            const left = document.createElement('span');
+            left.className = 'auto-model-row-left';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = checked;
+            cb.addEventListener('change', () => {
+                if (cb.checked) {
+                    enabledAutoModels = [...new Set([...enabledAutoModels, key])];
+                } else {
+                    enabledAutoModels = enabledAutoModels.filter((k) => k !== key);
+                }
+                writeStorage({ sidekickAutoModels: enabledAutoModels });
+                if (autoModelsCountBadge) {
+                    autoModelsCountBadge.textContent = String(enabledAutoModels.length);
+                }
+            });
+            const name = document.createElement('span');
+            name.textContent = `${m.label}`;
+            left.append(cb, name);
+
+            const badge = document.createElement('span');
+            const badgeCls = (m.badge || 'PAID').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+            badge.className = `model-badge ${badgeCls}`;
+            setBadgeContent(badge, m.badge || 'PAID');
+            row.append(left, badge);
+            autoModelsList.appendChild(row);
+        });
+    });
+
+    if (autoModelsCountBadge) {
+        autoModelsCountBadge.textContent = String(count);
+    }
+}
+
+popupAutoModeToggle?.addEventListener('click', async () => {
+    const next = popupAutoModeToggle.getAttribute('aria-pressed') !== 'true';
+    popupAutoModeToggle.setAttribute('aria-pressed', String(next));
+    await writeStorage({ sidekickAutoMode: next, sidekickAutoConfigured: true });
+    showStatus(
+        next ? 'Automatic mode enabled in Ask AI sidebar.' : 'Automatic mode turned off (using selected model).',
+        false,
+        document.getElementById('settingsStatus')
+    );
+});
 
 function setupAccordion(container, toggle, body) {
     toggle?.addEventListener('click', () => {
@@ -37,6 +114,7 @@ function setupAccordion(container, toggle, body) {
         toggle.setAttribute('aria-expanded', String(willOpen));
     });
 }
+setupAccordion(autoModelsAccordion, autoModelsAccordionToggle, autoModelsAccordionBody);
 setupAccordion(customInstructionsAccordion, customInstructionsAccordionToggle, customInstructionsAccordionBody);
 setupAccordion(webSearchAccordion, webSearchAccordionToggle, webSearchAccordionBody);
 setupAccordion(blockedSitesAccordion, blockedSitesAccordionToggle, blockedSitesAccordionBody);
@@ -62,12 +140,12 @@ const providers = {
         apiKeyUrl: 'https://aistudio.google.com/app/apikey',
         defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', badge: 'FREE', hint: 'Fastest free default', group: 'Free tier' },
-            { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', badge: 'FREE', hint: 'Balanced free model', group: 'Free tier' },
-            { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', badge: 'FREE', hint: 'Newest free Flash', group: 'Free tier' },
-            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'FREE', hint: 'Legacy free tier', group: 'Free tier', extra: true },
-            { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', badge: 'BEST', hint: 'Strongest reasoning (paid)', group: 'Paid' },
-            { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'PAID', hint: 'Strong coding & math', group: 'Paid', extra: true }
+            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', badge: 'FREE', hint: 'Fastest free default · 1M ctx', group: 'Free tier' },
+            { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', badge: 'FREE', hint: 'Balanced free model · 1M ctx', group: 'Free tier' },
+            { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', badge: 'FREE', hint: 'Newest free Flash · 1M ctx', group: 'Free tier' },
+            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'FREE', hint: 'Legacy free tier · 1M ctx', group: 'Free tier', extra: true },
+            { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', badge: 'BEST', hint: 'Strongest reasoning · 1M ctx', group: 'Paid' },
+            { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'PAID', hint: 'Strong coding & math · 1M ctx', group: 'Paid', extra: true }
         ]
     },
     openai: {
@@ -75,16 +153,16 @@ const providers = {
         apiKeyUrl: 'https://platform.openai.com/api-keys',
         defaultModel: 'gpt-4.1-mini',
         models: [
-            { id: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'FREE*', hint: 'Free w/ data-sharing; ultra-cheap otherwise', group: 'Recommended' },
-            { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', badge: 'LOW-COST', hint: 'Best budget all-rounder', group: 'Recommended' },
-            { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', badge: 'BEST', hint: 'Top flagship quality', group: 'Flagship' },
-            { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', badge: 'PAID', hint: 'High reasoning depth', group: 'Flagship' },
-            { id: 'gpt-4o-mini', label: 'GPT-4o mini', badge: 'LOW-COST', hint: 'Fast vision + text', group: 'More models', extra: true },
-            { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano', badge: 'LOW-COST', hint: 'Ultra-light & fast', group: 'More models', extra: true },
-            { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'PAID', hint: 'Balanced flagship', group: 'More models', extra: true },
-            { id: 'o4-mini', label: 'o4-mini', badge: 'PAID', hint: 'Reasoning specialist', group: 'More models', extra: true },
+            { id: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'FREE*', hint: '*Free w/ data-share · 1M ctx', group: 'Recommended' },
+            { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', badge: 'LOW-COST', hint: 'Best budget all-rounder · 1M ctx', group: 'Recommended' },
+            { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', badge: 'BEST', hint: 'Top flagship quality · 1M ctx', group: 'Flagship' },
+            { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', badge: 'PAID', hint: 'High reasoning depth · 1M ctx', group: 'Flagship' },
+            { id: 'gpt-4o-mini', label: 'GPT-4o mini', badge: 'LOW-COST', hint: 'Fast vision + text · 128K ctx', group: 'More models', extra: true },
+            { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano', badge: 'LOW-COST', hint: 'Ultra-light & fast · 1M ctx', group: 'More models', extra: true },
+            { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'PAID', hint: 'Balanced flagship · 1M ctx', group: 'More models', extra: true },
+            { id: 'o4-mini', label: 'o4-mini', badge: 'PAID', hint: 'Reasoning specialist · 200K ctx', group: 'More models', extra: true },
             { id: 'gpt-4.1', label: 'GPT-4.1', badge: 'PAID', hint: '1M context workhorse', group: 'More models', extra: true },
-            { id: 'gpt-4o', label: 'GPT-4o', badge: 'PAID', hint: 'Classic multimodal', group: 'More models', extra: true }
+            { id: 'gpt-4o', label: 'GPT-4o', badge: 'PAID', hint: 'Classic multimodal · 128K ctx', group: 'More models', extra: true }
         ]
     },
     groq: {
@@ -92,11 +170,11 @@ const providers = {
         apiKeyUrl: 'https://console.groq.com/keys',
         defaultModel: 'openai/gpt-oss-120b',
         models: [
-            { id: 'openai/gpt-oss-120b', label: 'GPT OSS 120B', badge: 'FREE', hint: 'Best free on Groq', group: 'Free tier' },
-            { id: 'openai/gpt-oss-20b', label: 'GPT OSS 20B', badge: 'FREE', hint: 'Fastest free model', group: 'Free tier' },
-            { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', badge: 'FREE', hint: 'Great instruction following', group: 'Free tier' },
-            { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true },
-            { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', badge: 'PAID', hint: 'Enterprise / paid plan', group: 'Paid / Enterprise', extra: true }
+            { id: 'openai/gpt-oss-120b', label: 'GPT OSS 120B', badge: 'FREE', hint: 'Best free · 10 RPM / 200K TPD', group: 'Free tier' },
+            { id: 'openai/gpt-oss-20b', label: 'GPT OSS 20B', badge: 'FREE', hint: 'Fastest free · 10 RPM / 200K TPD', group: 'Free tier' },
+            { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', badge: 'FREE', hint: 'Instruct free · 10 RPM / 200K TPD', group: 'Free tier' },
+            { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', badge: 'PAID', hint: 'Enterprise / paid · 128K ctx', group: 'Paid / Enterprise', extra: true },
+            { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', badge: 'PAID', hint: 'Enterprise / paid · 128K ctx', group: 'Paid / Enterprise', extra: true }
         ]
     },
     anthropic: {
@@ -104,9 +182,9 @@ const providers = {
         apiKeyUrl: 'https://console.anthropic.com/settings/keys',
         defaultModel: 'claude-sonnet-4-5-20250929',
         models: [
-            { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', badge: 'LOW-COST', hint: 'Fast & cheapest Claude', group: 'Recommended' },
-            { id: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', badge: 'BEST', hint: 'Best coding & writing', group: 'Flagship' },
-            { id: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', badge: 'PAID', hint: 'Maximum depth', group: 'Flagship', extra: true }
+            { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', badge: 'LOW-COST', hint: 'Fast & cheapest · 200K ctx', group: 'Recommended' },
+            { id: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5', badge: 'BEST', hint: 'Best coding & writing · 200K ctx', group: 'Flagship' },
+            { id: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1', badge: 'PAID', hint: 'Maximum depth · 200K ctx', group: 'Flagship', extra: true }
         ]
     }
 };
@@ -381,7 +459,7 @@ function renderPopupModelPicker(provider) {
         if (m.hint) {
             const h = document.createElement('span');
             h.className = 'model-option-hint';
-            h.textContent = m.hint;
+            setBadgeContent(h, m.hint);
             btn.appendChild(h);
         }
         btn.addEventListener('click', () => {
@@ -712,7 +790,9 @@ async function initializePopup() {
                 'sidekickSelectionModeEnabled',
                 'sidekickBlockedHosts',
                 'searchProvider',
-                'searchApiKey'
+                'searchApiKey',
+                'sidekickAutoMode',
+                'sidekickAutoModels'
             ]),
             readStorage(['docsenseCheatModeEnabled', 'sidekickPausedHosts'], chrome.storage.session)
         ]);
@@ -725,6 +805,11 @@ async function initializePopup() {
         setSelectionButton(settings.sidekickSelectionModeEnabled === true);
         setCheatModeButton(sessionSettings.docsenseCheatModeEnabled === true);
         customInstructions.value = settings.sidekickCustomInstructions || '';
+        popupAutoModeToggle?.setAttribute('aria-pressed', String(settings.sidekickAutoMode === true));
+        enabledAutoModels = Array.isArray(settings.sidekickAutoModels)
+            ? settings.sidekickAutoModels
+            : getDefaultAutoModels();
+        renderAutoModelsChecklist();
         if (customInstructionsBadge) {
             customInstructionsBadge.hidden = !customInstructions.value.trim();
         }
@@ -755,6 +840,14 @@ async function initializePopup() {
             setTimeout(() => {
                 webSearchAccordion?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 searchApiKeyInput?.focus();
+            }, 50);
+        }
+        if (params.get('expand') === 'automodels') {
+            autoModelsAccordion?.classList.add('open');
+            if (autoModelsAccordionBody) autoModelsAccordionBody.hidden = false;
+            autoModelsAccordionToggle?.setAttribute('aria-expanded', 'true');
+            setTimeout(() => {
+                autoModelsAccordion?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 50);
         }
 
